@@ -25,6 +25,7 @@ async function Dashboard() {
           <p className="text-sm text-zinc-500">Signed in as {user.email}</p>
         </div>
         <nav className="flex items-center gap-3">
+          <Link href="/tutor" className="text-sm text-blue-700 underline">AI tutor</Link>
           <Link href="/library" className="text-sm text-blue-700 underline">My library</Link>
           <form action={signOut}>
             <button className="rounded border px-3 py-1.5 text-sm">Sign out</button>

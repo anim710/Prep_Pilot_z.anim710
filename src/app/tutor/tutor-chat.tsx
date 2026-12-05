@@ -1,0 +1,94 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { askTutorAction } from "./actions";
+
+type Turn = { role: "user" | "model"; text: string };
+
+export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }) {
+  const [trackId, setTrackId] = useState(tracks[0]?.id ?? "");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const send = () => {
+    const message = draft.trim();
+    if (!message || pending) return;
+    const history = turns;
+    setTurns([...history, { role: "user", text: message }]);
+    setDraft("");
+    setError(null);
+    startTransition(async () => {
+      const result = await askTutorAction({ trackId: trackId || undefined, history, message });
+      if (result.reply) {
+        setTurns((t) => [...t, { role: "model", text: result.reply! }]);
+      } else {
+        // Put the question back so the learner doesn't lose it.
+        setTurns(history);
+        setDraft(message);
+        setError(result.error ?? "Something went wrong.");
+      }
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <label className="flex flex-col gap-1 text-sm">
+        Preparing for
+        <select value={trackId} onChange={(e) => setTrackId(e.target.value)} className="rounded border px-3 py-2">
+          <option value="">General</option>
+          {tracks.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+      </label>
+
+      <div aria-live="polite" className="flex min-h-64 flex-col gap-3 rounded-lg border p-4">
+        {turns.length === 0 && (
+          <p className="text-sm text-zinc-500">Ask anything: “Explain compound interest”, “Quiz me on SQL joins”…</p>
+        )}
+        {turns.map((t, i) => (
+          <div
+            key={i}
+            className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${
+              t.role === "user" ? "self-end bg-black text-white" : "self-start bg-zinc-100"
+            }`}
+          >
+            {t.text}
+          </div>
+        ))}
+        {pending && <p className="text-sm text-zinc-500">Thinking…</p>}
+      </div>
+
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+        className="flex gap-2"
+      >
+        <label className="sr-only" htmlFor="tutor-message">Your question</label>
+        <textarea
+          id="tutor-message"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+          rows={2}
+          maxLength={2000}
+          className="flex-1 rounded border px-3 py-2 text-sm"
+        />
+        <button disabled={pending || !draft.trim()} className="rounded bg-black px-4 text-white disabled:opacity-50">
+          Send
+        </button>
+      </form>
+    </div>
+  );
+}

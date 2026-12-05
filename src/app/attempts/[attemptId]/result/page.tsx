@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { ExamError, getResult } from "@/server/exams/service";
+import { ExplainButton } from "./explain-button";
 
 export default function ResultPage({ params }: PageProps<"/attempts/[attemptId]/result">) {
   return (
@@ -76,6 +77,7 @@ async function Result({ params }: { params: Promise<{ attemptId: string }> }) {
             </ul>
             {q.selectedOptionId === null && <p className="mb-2 text-zinc-500">Not answered.</p>}
             {q.explanation && <p className="rounded bg-zinc-50 p-2 text-zinc-700">{q.explanation}</p>}
+            <ExplainButton attemptId={attemptId} questionIndex={index} />
           </article>
         ))}
       </section>
