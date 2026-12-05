@@ -1,15 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { DomainError } from "@/server/errors";
 import { pickRandom, scoreAnswers } from "./scoring";
 
 export type ExamErrorCode = "NOT_FOUND" | "CLOSED" | "INVALID_ANSWER" | "NOT_ENOUGH_QUESTIONS";
 
-export class ExamError extends Error {
-  constructor(readonly code: ExamErrorCode, message: string) {
-    super(message);
-    this.name = "ExamError";
-  }
-}
+export class ExamError extends DomainError<ExamErrorCode> {}
 
 // Allows an answer clicked in the final seconds to land despite network latency.
 const SAVE_GRACE_MS = 5_000;

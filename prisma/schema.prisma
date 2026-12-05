@@ -34,6 +34,11 @@ enum AttemptStatus {
   SUBMITTED
 }
 
+enum ResourceKind {
+  PDF
+  LINK
+}
+
 model Track {
   id          String        @id @default(uuid()) @db.Uuid
   slug        String        @unique
@@ -69,9 +74,28 @@ model Topic {
   position  Int        @default(0)
   subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   questions Question[]
+  resources Resource[]
 
   @@unique([subjectId, slug])
   @@map("topics")
+}
+
+// A user's study material: an uploaded PDF (Supabase Storage) or an external link.
+model Resource {
+  id          String       @id @default(uuid()) @db.Uuid
+  // Supabase auth.users id of the owner; resources are private to their owner.
+  ownerId     String       @db.Uuid
+  title       String
+  kind        ResourceKind
+  url         String?
+  storagePath String?      @unique
+  sizeBytes   Int?
+  topicId     String?      @db.Uuid
+  createdAt   DateTime     @default(now()) @db.Timestamptz
+  topic       Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+  @@map("resources")
 }
 
 model Question {

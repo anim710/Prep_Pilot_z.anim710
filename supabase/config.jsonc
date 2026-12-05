@@ -135,15 +135,15 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
-    // Uncomment to configure local storage buckets
-    // "buckets": {
-    //   "images": {
-    //     "public": false,
-    //     "file_size_limit": "50MiB",
-    //     "allowed_mime_types": ["image/png", "image/jpeg"],
-    //     "objects_path": "./images"
-    //   }
-    // },
+    // Private bucket for user-uploaded study PDFs. The app serves files only via short-lived signed URLs
+    // after checking ownership server-side. Create the same bucket in the cloud project when deploying.
+    "buckets": {
+      "resources": {
+        "public": false,
+        "file_size_limit": "20MiB",
+        "allowed_mime_types": ["application/pdf"]
+      }
+    },
 
     // Allow connections via S3 compatible clients
     "s3_protocol": {

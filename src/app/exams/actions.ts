@@ -3,16 +3,12 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { ExamError, saveAnswer, startAttempt, submitAttempt } from "@/server/exams/service";
+import { toActionError, type ActionResult } from "@/server/action-result";
+import { saveAnswer, startAttempt, submitAttempt } from "@/server/exams/service";
 
-export type ActionResult = { error?: string };
+export type { ActionResult };
 
 const uuid = z.uuid();
-
-function toActionError(error: unknown): ActionResult {
-  if (error instanceof ExamError) return { error: error.message };
-  throw error;
-}
 
 export async function startExamAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const examId = uuid.safeParse(formData.get("examId"));
