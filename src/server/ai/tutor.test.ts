@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiProvider, GenerateRequest } from "./provider";
-import { askTutor, createRateLimiter, TUTOR_LIMITS } from "./tutor";
+import { askTutor, TUTOR_LIMITS } from "./tutor";
 
 function fakeProvider(reply = "ok") {
   const calls: GenerateRequest[] = [];
@@ -81,18 +81,5 @@ describe("askTutor", () => {
       askTutor(provider, { history: [], message: "x".repeat(TUTOR_LIMITS.maxMessageChars + 1) }),
     ).rejects.toEqual(code("INVALID_INPUT"));
     expect(calls).toHaveLength(0);
-  });
-});
-
-describe("createRateLimiter", () => {
-  it("allows up to the limit per key, then refuses until the window passes", () => {
-    let now = 0;
-    const limiter = createRateLimiter(2, 1000, () => now);
-    limiter.check("u1");
-    limiter.check("u1");
-    expect(() => limiter.check("u1")).toThrow(expect.objectContaining({ code: "RATE_LIMITED" }));
-    limiter.check("u2");
-    now = 1001;
-    expect(() => limiter.check("u1")).not.toThrow();
   });
 });

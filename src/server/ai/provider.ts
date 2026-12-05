@@ -20,5 +20,5 @@ export interface AiProvider {
   embed(request: EmbedRequest): Promise<number[][]>;
 }
 
-export type AiErrorCode = "NOT_CONFIGURED" | "UNAVAILABLE" | "RATE_LIMITED" | "INVALID_INPUT";
+export type AiErrorCode = "NOT_CONFIGURED" | "UNAVAILABLE" | "INVALID_INPUT";
 export class AiError extends DomainError<AiErrorCode> {}

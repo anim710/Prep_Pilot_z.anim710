@@ -110,6 +110,17 @@ model Resource {
   @@map("resources")
 }
 
+// Request counters for rate limiting: one row per limiter key and fixed time window, shared by
+// every server instance (serverless instances don't share memory).
+model RateLimit {
+  key         String
+  windowStart DateTime @db.Timestamptz
+  count       Int
+
+  @@id([key, windowStart])
+  @@map("rate_limits")
+}
+
 // A passage of a PDF with its embedding, for searching the owner's library.
 model ResourceChunk {
   id         String                 @id @default(uuid()) @db.Uuid

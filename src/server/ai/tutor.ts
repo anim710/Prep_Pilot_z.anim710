@@ -94,20 +94,3 @@ export async function explainAnswer(
     maxOutputTokens: 700,
   });
 }
-
-// shortcut: in-memory, per server instance; resets on restart and is not shared across serverless
-// instances. Move to a DB or Redis counter before opening the app to the public.
-export function createRateLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
-  const hits = new Map<string, number[]>();
-  return {
-    check(key: string): void {
-      const t = now();
-      const recent = (hits.get(key) ?? []).filter((ts) => t - ts < windowMs);
-      if (recent.length >= limit) {
-        hits.set(key, recent);
-        throw new AiError("RATE_LIMITED", "You're asking very quickly. Please wait a few minutes and try again.");
-      }
-      hits.set(key, [...recent, t]);
-    },
-  };
-}

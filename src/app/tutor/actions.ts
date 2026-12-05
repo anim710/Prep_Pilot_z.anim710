@@ -5,14 +5,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { toActionError } from "@/server/action-result";
 import { getAiProvider } from "@/server/ai";
-import { askTutor, createRateLimiter, explainAnswer, TUTOR_LIMITS } from "@/server/ai/tutor";
+import { askTutor, explainAnswer, TUTOR_LIMITS } from "@/server/ai/tutor";
+import { createRateLimiter } from "@/server/rate-limit";
 import { searchLibrary } from "@/server/library-search/service";
 
 export type Source = { resourceId: string; title: string; page: number };
 export type AiActionResult = { reply?: string; error?: string; sources?: Source[] };
 
 // Protects the free Gemini quota: 20 AI calls per user per 10 minutes.
-const limiter = createRateLimiter(20, 10 * 60_000);
+const limiter = createRateLimiter("ai", 20, 10 * 60_000);
 
 const askSchema = z.object({
   trackId: z.uuid().optional(),
@@ -29,7 +30,7 @@ export async function askTutorAction(input: z.input<typeof askSchema>): Promise<
 
   const user = await getCurrentUser();
   try {
-    limiter.check(user.id);
+    await limiter.check(user.id);
     const track = parsed.data.trackId
       ? await prisma.track.findUnique({ where: { id: parsed.data.trackId }, select: { name: true } })
       : null;
@@ -56,7 +57,7 @@ export async function explainAnswerAction(input: z.input<typeof explainSchema>):
 
   const user = await getCurrentUser();
   try {
-    limiter.check(user.id);
+    await limiter.check(user.id);
     const reply = await explainAnswer(getAiProvider(), user.id, parsed.data.attemptId, parsed.data.questionIndex);
     return { reply };
   } catch (error) {
