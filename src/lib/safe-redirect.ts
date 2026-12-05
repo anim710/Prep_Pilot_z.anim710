@@ -9,5 +9,7 @@ export function safeRedirectPath(value: unknown): string {
   if (/[\x00-\x1F\x7F\s\\]/.test(value)) return FALLBACK;
   const url = new URL(value, BASE);
   if (url.origin !== BASE) return FALLBACK;
-  return url.pathname + url.search + url.hash;
+  // Dot segments can normalise "/.//evil" into "//evil", so validate what we actually return.
+  const path = url.pathname + url.search + url.hash;
+  return path.startsWith("//") ? FALLBACK : path;
 }

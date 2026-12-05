@@ -16,6 +16,8 @@ describe("safeRedirectPath", () => {
     ["tab hidden protocol-relative URL", "/\t/evil.example"],
     ["newline hidden protocol-relative URL", "/\n/evil.example"],
     ["encoded-less backslash after slash", "/\\/evil.example"],
+    ["dot segment collapsing to //", "/.//evil.example"],
+    ["dot-dot segment collapsing to //", "/a/..//evil.example"],
   ])("falls back for %s", (_label, input) => {
     expect(safeRedirectPath(input)).toBe("/dashboard");
   });
