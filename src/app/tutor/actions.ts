@@ -16,8 +16,8 @@ const askSchema = z.object({
   trackId: z.uuid().optional(),
   message: z.string().max(TUTOR_LIMITS.maxMessageChars),
   history: z
-    .array(z.object({ role: z.enum(["user", "model"]), text: z.string().max(8000) }))
-    .max(TUTOR_LIMITS.maxHistoryTurns * 2),
+    .array(z.object({ role: z.enum(["user", "model"]), text: z.string().max(TUTOR_LIMITS.maxHistoryChars) }))
+    .max(TUTOR_LIMITS.maxHistoryTurns),
 });
 
 export async function askTutorAction(input: z.input<typeof askSchema>): Promise<AiActionResult> {

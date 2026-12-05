@@ -38,6 +38,22 @@ describe("askTutor", () => {
     expect(calls[0].turns[0].text).toBe(`t${50 - TUTOR_LIMITS.maxHistoryTurns}`);
   });
 
+  it("drops the oldest turns once history exceeds the character budget", async () => {
+    const { provider, calls } = fakeProvider();
+    const big = "x".repeat(TUTOR_LIMITS.maxHistoryChars / 2);
+    const history = [
+      { role: "user", text: big },
+      { role: "model", text: "a" },
+      { role: "user", text: big },
+      { role: "model", text: "b" },
+    ] as const;
+    await askTutor(provider, { history: [...history], message: "next" });
+    const sent = calls[0].turns.slice(0, -1);
+    // The oldest turn no longer fits; the orphaned model reply "a" goes too so the chat starts with the user.
+    expect(sent.map((t) => t.text)).toEqual([big, "b"]);
+    expect(sent.reduce((n, t) => n + t.text.length, 0)).toBeLessThanOrEqual(TUTOR_LIMITS.maxHistoryChars);
+  });
+
   it("rejects empty or over-long messages without calling the AI", async () => {
     const { provider, calls } = fakeProvider();
     await expect(askTutor(provider, { history: [], message: "   " })).rejects.toEqual(code("INVALID_INPUT"));

@@ -5,6 +5,9 @@ import { askTutorAction } from "./actions";
 
 type Turn = { role: "user" | "model"; text: string };
 
+// Matches TUTOR_LIMITS.maxHistoryTurns on the server, which rejects longer histories.
+const HISTORY_TURNS_SENT = 20;
+
 export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }) {
   const [trackId, setTrackId] = useState(tracks[0]?.id ?? "");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -20,7 +23,11 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
     setDraft("");
     setError(null);
     startTransition(async () => {
-      const result = await askTutorAction({ trackId: trackId || undefined, history, message });
+      const result = await askTutorAction({
+        trackId: trackId || undefined,
+        history: history.slice(-HISTORY_TURNS_SENT),
+        message,
+      });
       if (result.reply) {
         setTurns((t) => [...t, { role: "model", text: result.reply! }]);
       } else {

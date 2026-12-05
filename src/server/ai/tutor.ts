@@ -2,7 +2,21 @@ import "server-only";
 import { getResult } from "@/server/exams/service";
 import { AiError, type AiProvider, type ChatTurn } from "./provider";
 
-export const TUTOR_LIMITS = { maxMessageChars: 2000, maxHistoryTurns: 20 };
+export const TUTOR_LIMITS = { maxMessageChars: 2000, maxHistoryTurns: 20, maxHistoryChars: 16_000 };
+
+// History comes from the client, so bound what we forward: newest turns within the char budget,
+// starting on a user turn as Gemini expects.
+function recentHistory(history: ChatTurn[]): ChatTurn[] {
+  const kept: ChatTurn[] = [];
+  let chars = 0;
+  for (const turn of history.slice(-TUTOR_LIMITS.maxHistoryTurns).reverse()) {
+    chars += turn.text.length;
+    if (chars > TUTOR_LIMITS.maxHistoryChars) break;
+    kept.unshift(turn);
+  }
+  while (kept[0]?.role === "model") kept.shift();
+  return kept;
+}
 
 const TUTOR_SYSTEM = [
   "You are Prep Pilot, a patient tutor helping a learner in Bangladesh prepare for job exams,",
@@ -26,7 +40,7 @@ export async function askTutor(
   const context = input.trackName ? ` The learner is preparing for: ${input.trackName}.` : "";
   return provider.generateText({
     system: TUTOR_SYSTEM + context,
-    turns: [...input.history.slice(-TUTOR_LIMITS.maxHistoryTurns), { role: "user", text: message }],
+    turns: [...recentHistory(input.history), { role: "user", text: message }],
   });
 }
 
