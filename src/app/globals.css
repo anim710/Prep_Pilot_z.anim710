@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
+/* Dark mode follows a class on <html> (set before paint by the script in layout.tsx), so the
+   toggle can override the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Noto Sans Bengali covers Bangla glyphs, which Geist lacks. */
+  --font-sans: var(--font-geist-sans), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-float: float 14s ease-in-out infinite;
+  --animate-gradient: gradient 8s ease infinite;
+  /* `both` keeps delayed words hidden until their turn starts. */
+  --animate-word: word 9s ease-in-out infinite both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -40px) scale(1.08); }
+    66% { transform: translate(-25px, 20px) scale(0.95); }
+  }
+  @keyframes gradient {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  /* Three stacked words take turns: each is visible for a third of the cycle. */
+  @keyframes word {
+    0%, 3% { opacity: 0; transform: translateY(40%); }
+    6%, 30% { opacity: 1; transform: none; }
+    33%, 100% { opacity: 0; transform: translateY(-40%); }
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Bilingual text (see _components/t.tsx): both languages are in the HTML, the chosen one shows. */
+html:not([data-lang="bn"]) [data-lang="bn"],
+html[data-lang="bn"] [data-lang="en"] {
+  display: none;
+}
+
+/* Reveal sections as they scroll into view, where the browser supports scroll-driven animations;
+   elsewhere they are simply visible. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: fade-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    animation: none !important;
+  }
 }
