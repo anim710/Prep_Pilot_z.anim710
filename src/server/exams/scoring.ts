@@ -5,13 +5,13 @@ export type MarkingRules = { marksPerQuestion: string; negativeMarkPerWrong: str
 export type GradedAnswer = { selectedOptionId: string | null; correctOptionId: string };
 export type ScoreSummary = { correct: number; wrong: number; skipped: number; score: string };
 
-function toHundredths(decimal: string): number {
+export function toHundredths(decimal: string): number {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(decimal);
   if (!match) throw new RangeError(`Invalid mark value: ${decimal}`);
   return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
 
-function formatHundredths(value: number): string {
+export function formatHundredths(value: number): string {
   const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);
   return `${sign}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;

@@ -1,6 +1,8 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/db";
 import type { TrackCategory } from "../src/generated/prisma/client";
+import { DEFAULT_RULES, totalMarks } from "../src/server/exams/blueprint";
+import { questionFingerprint } from "../src/server/question-bank/fingerprint";
 
 type SeedQuestion = { stem: string; options: string[]; correct: number; explanation: string };
 type SeedTopic = { slug: string; name: string; questions: SeedQuestion[] };
@@ -160,11 +162,15 @@ async function seedTrack(t: SeedTrack): Promise<void> {
         create: { subjectId: subject.id, slug: tp.slug, name: tp.name, position: ti },
       });
       for (const q of tp.questions) {
+        const contentHash = questionFingerprint({ type: "MCQ", stem: q.stem, options: q.options });
         const exists = await prisma.question.findFirst({ where: { topicId: topic.id, stem: q.stem }, select: { id: true } });
-        if (exists) continue;
+        if (exists) {
+          await prisma.question.updateMany({ where: { id: exists.id, contentHash: null }, data: { contentHash } });
+          continue;
+        }
         await prisma.question.create({
           data: {
-            topicId: topic.id, stem: q.stem, explanation: q.explanation, status: "APPROVED", source: SOURCE,
+            topicId: topic.id, stem: q.stem, explanation: q.explanation, status: "APPROVED", source: SOURCE, contentHash,
             options: { create: q.options.map((text, position) => ({ text, position, isCorrect: position === q.correct })) },
           },
         });
@@ -183,6 +189,27 @@ async function seedTrack(t: SeedTrack): Promise<void> {
       update: { subjectId, questionCount: t.exam.perSubject },
       create: { examId: exam.id, subjectId, position, questionCount: t.exam.perSubject },
     });
+  }
+
+  // Published blueprints are frozen, so an existing one is left alone; change the rules with a new version.
+  const hasBlueprint = await prisma.examBlueprint.count({ where: { examId: exam.id } });
+  if (hasBlueprint === 0) {
+    const marks = "1";
+    // Created as a draft because sections can't be added to a published blueprint, then published.
+    const blueprint = await prisma.examBlueprint.create({
+      data: {
+        examId: exam.id,
+        version: 1,
+        durationMinutes: t.exam.durationMinutes,
+        marksPerQuestion: marks,
+        negativeMarkPerWrong: String(t.exam.negativeMarkPerWrong),
+        totalMarks: totalMarks(marks, subjectIds.map(() => ({ questionCount: t.exam.perSubject, marksPerQuestion: null }))),
+        rules: DEFAULT_RULES,
+        sections: { create: subjectIds.map((subjectId, position) => ({ subjectId, position, questionCount: t.exam.perSubject })) },
+      },
+      select: { id: true },
+    });
+    await prisma.examBlueprint.update({ where: { id: blueprint.id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
   }
 }
 

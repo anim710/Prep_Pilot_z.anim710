@@ -13,6 +13,7 @@ enum TrackCategory {
   IT_JOB
   LANGUAGE
   ACADEMIC
+  APTITUDE
   OTHER
 }
 
@@ -27,6 +28,54 @@ enum QuestionStatus {
   DRAFT
   APPROVED
   REJECTED
+}
+
+// ADMIN manages exams, blueprints and the question bank; REVIEWER approves questions and materials.
+enum AppRole {
+  ADMIN
+  REVIEWER
+}
+
+// A published blueprint is frozen: changing an exam's rules means publishing a new version.
+enum BlueprintStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum ExamMode {
+  FULL
+  SECTIONAL
+  PREVIOUS_PAPER
+  PRACTICE
+  ADAPTIVE
+}
+
+enum QuestionType {
+  MCQ
+  NUMERICAL
+  WRITTEN
+  CODING
+}
+
+// Where a question came from. AI_GENERATED is never shown as a real previous exam question.
+enum QuestionOrigin {
+  PREVIOUS_PAPER
+  ADMIN
+  AI_GENERATED
+  IMPORT
+}
+
+// Copyright status of copied content. Copied exam questions are published only under a permitted one.
+enum ContentLicense {
+  UNKNOWN
+  PUBLIC_DOMAIN
+  GOVT_OPEN
+  CC_BY
+  CC_BY_SA
+  PERMISSION_GRANTED
+  LINK_ONLY
+  ALL_RIGHTS_RESERVED
 }
 
 enum AttemptStatus {
@@ -60,26 +109,27 @@ model Track {
 }
 
 model Subject {
-  id       String        @id @default(uuid()) @db.Uuid
-  trackId  String        @db.Uuid
-  slug     String
-  name     String
-  position Int           @default(0)
-  track    Track         @relation(fields: [trackId], references: [id], onDelete: Cascade)
-  topics   Topic[]
-  sections ExamSection[]
+  id                String             @id @default(uuid()) @db.Uuid
+  trackId           String             @db.Uuid
+  slug              String
+  name              String
+  position          Int                @default(0)
+  track             Track              @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  topics            Topic[]
+  sections          ExamSection[]
+  blueprintSections BlueprintSection[]
 
   @@unique([trackId, slug])
   @@map("subjects")
 }
 
 model Topic {
-  id        String     @id @default(uuid()) @db.Uuid
-  subjectId String     @db.Uuid
+  id        String          @id @default(uuid()) @db.Uuid
+  subjectId String          @db.Uuid
   slug      String
   name      String
-  position  Int        @default(0)
-  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  position  Int             @default(0)
+  subject   Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   questions Question[]
   resources Resource[]
   lesson    TopicLesson?
@@ -128,17 +178,17 @@ model TopicProgress {
 
 // A user's study material: an uploaded PDF (Supabase Storage) or an external link.
 model Resource {
-  id          String       @id @default(uuid()) @db.Uuid
+  id          String          @id @default(uuid()) @db.Uuid
   // Supabase auth.users id of the owner; resources are private to their owner.
-  ownerId     String       @db.Uuid
+  ownerId     String          @db.Uuid
   title       String
   kind        ResourceKind
   url         String?
-  storagePath String?      @unique
+  storagePath String?         @unique
   sizeBytes   Int?
-  topicId     String?      @db.Uuid
-  createdAt   DateTime     @default(now()) @db.Timestamptz
-  topic       Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topicId     String?         @db.Uuid
+  createdAt   DateTime        @default(now()) @db.Timestamptz
+  topic       Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
   indexStatus IndexStatus?
   // Why indexing failed, or a note such as "only the first pages were indexed".
   indexNote   String?
@@ -162,15 +212,15 @@ model RateLimit {
 
 // A passage of a PDF with its embedding, for searching the owner's library.
 model ResourceChunk {
-  id         String                 @id @default(uuid()) @db.Uuid
-  resourceId String                 @db.Uuid
+  id         String                     @id @default(uuid()) @db.Uuid
+  resourceId String                     @db.Uuid
   // Copied from the resource (the composite FK keeps it equal) so searches filter by owner directly.
-  ownerId    String                 @db.Uuid
+  ownerId    String                     @db.Uuid
   position   Int
   page       Int
   content    String
   embedding  Unsupported("vector(768)")
-  resource   Resource               @relation(fields: [resourceId, ownerId], references: [id, ownerId], onDelete: Cascade)
+  resource   Resource                   @relation(fields: [resourceId, ownerId], references: [id, ownerId], onDelete: Cascade)
 
   @@unique([resourceId, position])
   @@index([ownerId])
@@ -178,19 +228,36 @@ model ResourceChunk {
 }
 
 model Question {
-  id          String            @id @default(uuid()) @db.Uuid
-  topicId     String            @db.Uuid
-  stem        String
-  explanation String?
-  difficulty  Difficulty        @default(MEDIUM)
-  status      QuestionStatus    @default(DRAFT)
-  source      String?
-  createdAt   DateTime          @default(now()) @db.Timestamptz
-  topic       Topic             @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  options     QuestionOption[]
-  attemptRows AttemptQuestion[]
+  id               String              @id @default(uuid()) @db.Uuid
+  topicId          String              @db.Uuid
+  stem             String
+  explanation      String?
+  difficulty       Difficulty          @default(MEDIUM)
+  status           QuestionStatus      @default(DRAFT)
+  source           String?
+  createdAt        DateTime            @default(now()) @db.Timestamptz
+  type             QuestionType        @default(MCQ)
+  origin           QuestionOrigin      @default(ADMIN)
+  sourceUrl        String?
+  examYear         Int?
+  license          ContentLicense      @default(UNKNOWN)
+  // SHA-256 of the normalised stem and options (src/server/question-bank/fingerprint.ts).
+  contentHash      String?
+  numericAnswer    Decimal?            @db.Decimal(14, 4)
+  numericTolerance Decimal?            @db.Decimal(14, 4)
+  // Expected answer and marking points for WRITTEN and CODING questions.
+  modelAnswer      String?
+  keyPoints        String[]            @default([])
+  reviewedBy       String?             @db.Uuid
+  reviewedAt       DateTime?           @db.Timestamptz
+  reviewNote       String?
+  topic            Topic               @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  options          QuestionOption[]
+  attemptRows      AttemptQuestion[]
+  paperItems       QuestionPaperItem[]
 
   @@index([topicId, status])
+  @@index([status, origin, createdAt])
   @@map("questions")
 }
 
@@ -208,17 +275,19 @@ model QuestionOption {
 }
 
 model Exam {
-  id                   String        @id @default(uuid()) @db.Uuid
-  trackId              String        @db.Uuid
+  id                   String          @id @default(uuid()) @db.Uuid
+  trackId              String          @db.Uuid
   slug                 String
   title                String
   durationMinutes      Int
-  marksPerQuestion     Decimal       @default(1) @db.Decimal(5, 2)
-  negativeMarkPerWrong Decimal       @default(0) @db.Decimal(5, 2)
-  createdAt            DateTime      @default(now()) @db.Timestamptz
-  track                Track         @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  marksPerQuestion     Decimal         @default(1) @db.Decimal(5, 2)
+  negativeMarkPerWrong Decimal         @default(0) @db.Decimal(5, 2)
+  createdAt            DateTime        @default(now()) @db.Timestamptz
+  track                Track           @relation(fields: [trackId], references: [id], onDelete: Cascade)
   sections             ExamSection[]
   attempts             ExamAttempt[]
+  blueprints           ExamBlueprint[]
+  papers               QuestionPaper[]
 
   @@unique([trackId, slug])
   @@map("exams")
@@ -247,10 +316,15 @@ model ExamAttempt {
   deadlineAt  DateTime          @db.Timestamptz
   submittedAt DateTime?         @db.Timestamptz
   score       Decimal?          @db.Decimal(7, 2)
+  // The blueprint version the paper was built from. Nullable until every attempt has one (contract step).
+  blueprintId String?           @db.Uuid
+  mode        ExamMode          @default(FULL)
   exam        Exam              @relation(fields: [examId], references: [id], onDelete: Restrict)
+  blueprint   ExamBlueprint?    @relation(fields: [blueprintId], references: [id], onDelete: Restrict)
   questions   AttemptQuestion[]
 
   @@index([userId, startedAt])
+  @@index([blueprintId])
   @@map("exam_attempts")
 }
 
@@ -268,4 +342,92 @@ model AttemptQuestion {
   @@unique([attemptId, questionId])
   @@unique([attemptId, position])
   @@map("attempt_questions")
+}
+
+// Roles granted to Supabase auth users. No row means an ordinary learner.
+model UserRole {
+  userId    String   @db.Uuid
+  role      AppRole
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+// A versioned set of rules for an exam. Attempts point at the version they used, so results stay
+// reproducible after the rules change.
+model ExamBlueprint {
+  id                   String             @id @default(uuid()) @db.Uuid
+  examId               String             @db.Uuid
+  version              Int
+  status               BlueprintStatus    @default(DRAFT)
+  durationMinutes      Int
+  totalMarks           Decimal            @db.Decimal(7, 2)
+  marksPerQuestion     Decimal            @db.Decimal(5, 2)
+  negativeMarkPerWrong Decimal            @db.Decimal(5, 2)
+  // Navigation rules, validated by blueprintRulesSchema in src/server/exams/blueprint.ts.
+  rules                Json
+  // Where the exam pattern comes from: [{ title, url?, year? }].
+  sourceRefs           Json               @default("[]")
+  publishedAt          DateTime?          @db.Timestamptz
+  createdAt            DateTime           @default(now()) @db.Timestamptz
+  exam                 Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  sections             BlueprintSection[]
+  attempts             ExamAttempt[]
+
+  @@unique([examId, version])
+  @@map("exam_blueprints")
+}
+
+model BlueprintSection {
+  id                   String         @id @default(uuid()) @db.Uuid
+  blueprintId          String         @db.Uuid
+  subjectId            String         @db.Uuid
+  position             Int
+  questionCount        Int
+  questionTypes        QuestionType[] @default([MCQ])
+  // Difficulty mix in percent; all null means any difficulty.
+  easyPercent          Int?
+  mediumPercent        Int?
+  hardPercent          Int?
+  // Override the blueprint's marks for this section when set.
+  marksPerQuestion     Decimal?       @db.Decimal(5, 2)
+  negativeMarkPerWrong Decimal?       @db.Decimal(5, 2)
+  timeLimitMinutes     Int?
+  blueprint            ExamBlueprint  @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+  subject              Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([blueprintId, position])
+  @@map("blueprint_sections")
+}
+
+// A real past exam paper: its questions in their original order, with where the copy came from.
+model QuestionPaper {
+  id              String              @id @default(uuid()) @db.Uuid
+  examId          String?             @db.Uuid
+  title           String
+  year            Int
+  sourceUrl       String?
+  sourceNote      String?
+  license         ContentLicense      @default(UNKNOWN)
+  durationMinutes Int?
+  createdAt       DateTime            @default(now()) @db.Timestamptz
+  exam            Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  items           QuestionPaperItem[]
+
+  @@unique([title, year])
+  @@map("question_papers")
+}
+
+model QuestionPaperItem {
+  paperId    String        @db.Uuid
+  questionId String        @db.Uuid
+  position   Int
+  paper      QuestionPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  question   Question      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([paperId, position])
+  @@unique([paperId, questionId])
+  @@index([questionId])
+  @@map("question_paper_items")
 }

@@ -8,10 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "node scripts/with-local-env.mjs vitest run --passWithNoTests",
     "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate dev && prisma generate",
-    "db:seed": "prisma db seed"
+    "db:migrate": "node scripts/with-local-env.mjs \"prisma migrate dev && prisma generate\"",
+    "db:seed": "node scripts/with-local-env.mjs prisma db seed"
   },
   "dependencies": {
     "@google/genai": "3.7.0",

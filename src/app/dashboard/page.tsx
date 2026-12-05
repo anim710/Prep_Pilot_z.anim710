@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { T } from "@/app/_components/t";
 import { Suspense } from "react";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, getUserRoles } from "@/lib/auth";
 import { listTracks } from "@/server/catalog";
 import { LanguageToggle, ThemeToggle } from "../_components/site-prefs";
 import { signOut } from "../login/actions";
@@ -18,6 +18,7 @@ export default function DashboardPage() {
 
 async function Dashboard() {
   const [user, tracks] = await Promise.all([getCurrentUser(), listTracks()]);
+  const roles = await getUserRoles(user.id);
 
   return (
     <>
@@ -30,6 +31,9 @@ async function Dashboard() {
           <Link href="/progress" className="text-sm text-blue-700 dark:text-blue-400 underline"><T en="Progress" bn="অগ্রগতি" /></Link>
           <Link href="/tutor"className="text-sm text-blue-700 dark:text-blue-400 underline"><T en="AI tutor" bn="এআই টিউটর" /></Link>
           <Link href="/library" className="text-sm text-blue-700 dark:text-blue-400 underline"><T en="My library" bn="আমার লাইব্রেরি" /></Link>
+          {roles.length > 0 && (
+            <Link href="/admin/questions" className="text-sm text-blue-700 dark:text-blue-400 underline"><T en="Question bank" bn="প্রশ্ন ব্যাংক" /></Link>
+          )}
           <LanguageToggle />
           <ThemeToggle />
           <form action={signOut}>

@@ -10,7 +10,7 @@ export default defineConfig({
     },
   },
   test: {
-    setupFiles: ["dotenv/config"],
+    setupFiles: ["dotenv/config", "./tests/local-db-guard.ts"],
     // Integration tests share one real database; run files one at a time.
     fileParallelism: false,
   },

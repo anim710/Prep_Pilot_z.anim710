@@ -3,29 +3,36 @@ import { prisma } from "@/lib/db";
 import { DomainError } from "@/server/errors";
 import { pickRandom, scoreAnswers } from "./scoring";
 
-export type ExamErrorCode = "NOT_FOUND" | "CLOSED" | "INVALID_ANSWER" | "NOT_ENOUGH_QUESTIONS";
+export type ExamErrorCode = "NOT_FOUND" | "CLOSED" | "INVALID_ANSWER" | "NOT_ENOUGH_QUESTIONS" | "NOT_PUBLISHED" | "INVALID_BLUEPRINT";
 
 export class ExamError extends DomainError<ExamErrorCode> {}
 
 // Allows an answer clicked in the final seconds to land despite network latency.
 const SAVE_GRACE_MS = 5_000;
 
+// The exam as currently published; null when it doesn't exist or has no published version.
 export async function getExamOverview(examId: string) {
-  return prisma.exam.findUnique({
+  const exam = await prisma.exam.findUnique({
     where: { id: examId },
     select: {
       id: true,
       title: true,
-      durationMinutes: true,
-      marksPerQuestion: true,
-      negativeMarkPerWrong: true,
       track: { select: { name: true } },
-      sections: {
-        orderBy: { position: "asc" },
-        select: { questionCount: true, subject: { select: { name: true } } },
+      blueprints: {
+        where: { status: "PUBLISHED" },
+        select: {
+          durationMinutes: true,
+          marksPerQuestion: true,
+          negativeMarkPerWrong: true,
+          totalMarks: true,
+          sections: { orderBy: { position: "asc" }, select: { questionCount: true, subject: { select: { name: true } } } },
+        },
       },
     },
   });
+  const published = exam?.blueprints[0];
+  if (!exam || !published) return null;
+  return { id: exam.id, title: exam.title, track: exam.track, ...published };
 }
 
 // Resumes the user's open attempt if one exists, otherwise draws a new paper.
@@ -40,16 +47,23 @@ export async function startAttempt(userId: string, examId: string, now = new Dat
     });
     if (open) return open.id;
 
-    const exam = await tx.exam.findUnique({
-      where: { id: examId },
-      select: { durationMinutes: true, sections: { orderBy: { position: "asc" }, select: { subjectId: true, questionCount: true } } },
+    const blueprint = await tx.examBlueprint.findFirst({
+      where: { examId, status: "PUBLISHED" },
+      select: {
+        id: true,
+        durationMinutes: true,
+        sections: { orderBy: { position: "asc" }, select: { subjectId: true, questionCount: true, questionTypes: true } },
+      },
     });
-    if (!exam) throw new ExamError("NOT_FOUND", "Exam not found.");
+    if (!blueprint) {
+      const exists = await tx.exam.count({ where: { id: examId } });
+      throw exists ? new ExamError("NOT_PUBLISHED", "This exam is not open yet.") : new ExamError("NOT_FOUND", "Exam not found.");
+    }
 
     const chosen: string[] = [];
-    for (const section of exam.sections) {
+    for (const section of blueprint.sections) {
       const pool = await tx.question.findMany({
-        where: { status: "APPROVED", topic: { subjectId: section.subjectId }, id: { notIn: chosen } },
+        where: { status: "APPROVED", type: { in: section.questionTypes }, topic: { subjectId: section.subjectId }, id: { notIn: chosen } },
         select: { id: true },
       });
       if (pool.length < section.questionCount) {
@@ -62,8 +76,10 @@ export async function startAttempt(userId: string, examId: string, now = new Dat
       data: {
         examId,
         userId,
+        blueprintId: blueprint.id,
+        mode: "FULL",
         startedAt: now,
-        deadlineAt: new Date(now.getTime() + exam.durationMinutes * 60_000),
+        deadlineAt: new Date(now.getTime() + blueprint.durationMinutes * 60_000),
         questions: { create: chosen.map((questionId, position) => ({ questionId, position })) },
       },
       select: { id: true },
@@ -156,7 +172,7 @@ export async function submitAttempt(userId: string, attemptId: string, now = new
       where: { id: attemptId, userId },
       select: {
         status: true,
-        exam: { select: { marksPerQuestion: true, negativeMarkPerWrong: true } },
+        blueprint: { select: { marksPerQuestion: true, negativeMarkPerWrong: true } },
         questions: {
           select: {
             id: true,
@@ -168,6 +184,8 @@ export async function submitAttempt(userId: string, attemptId: string, now = new
     });
     if (!attempt) throw new ExamError("NOT_FOUND", "Attempt not found.");
     if (attempt.status === "SUBMITTED") return;
+    // Migration add_blueprints gave every attempt a blueprint; new ones get it at start.
+    if (!attempt.blueprint) throw new Error(`Attempt ${attemptId} has no blueprint`);
 
     const graded = attempt.questions.map((row) => {
       const correctOptionId = row.question.options[0]?.id;
@@ -175,8 +193,8 @@ export async function submitAttempt(userId: string, attemptId: string, now = new
       return { rowId: row.id, selectedOptionId: row.selectedOptionId, correctOptionId };
     });
     const summary = scoreAnswers(graded, {
-      marksPerQuestion: attempt.exam.marksPerQuestion.toString(),
-      negativeMarkPerWrong: attempt.exam.negativeMarkPerWrong.toString(),
+      marksPerQuestion: attempt.blueprint.marksPerQuestion.toString(),
+      negativeMarkPerWrong: attempt.blueprint.negativeMarkPerWrong.toString(),
     });
 
     const claimed = await tx.examAttempt.updateMany({
@@ -205,7 +223,8 @@ export async function getResult(userId: string, attemptId: string) {
     select: {
       score: true,
       submittedAt: true,
-      exam: { select: { id: true, title: true, marksPerQuestion: true } },
+      exam: { select: { id: true, title: true } },
+      blueprint: { select: { totalMarks: true } },
       questions: {
         orderBy: { position: "asc" },
         select: {
@@ -240,7 +259,7 @@ export async function getResult(userId: string, attemptId: string) {
     examId: attempt.exam.id,
     examTitle: attempt.exam.title,
     score: attempt.score?.toFixed(2) ?? "0.00",
-    maxScore: (attempt.questions.length * Number(attempt.exam.marksPerQuestion)).toFixed(2),
+    maxScore: attempt.blueprint?.totalMarks.toFixed(2) ?? "0.00",
     submittedAt: attempt.submittedAt,
     bySubject: [...bySubject.values()],
     questions: attempt.questions.map((row) => ({

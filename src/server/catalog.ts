@@ -21,8 +21,9 @@ export async function listTopicOptions(): Promise<TopicOption[]> {
   return topics.map((t) => ({ id: t.id, label: `${t.subject.track.name} › ${t.subject.name} › ${t.name}` }));
 }
 
+// Only exams with a published blueprint are listed; the duration is that version's.
 export async function listTracks(): Promise<TrackSummary[]> {
-  return prisma.track.findMany({
+  const tracks = await prisma.track.findMany({
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -30,7 +31,15 @@ export async function listTracks(): Promise<TrackSummary[]> {
       name: true,
       description: true,
       subjects: { orderBy: { position: "asc" }, select: { id: true, name: true } },
-      exams: { orderBy: { title: "asc" }, select: { id: true, title: true, durationMinutes: true } },
+      exams: {
+        where: { blueprints: { some: { status: "PUBLISHED" } } },
+        orderBy: { title: "asc" },
+        select: { id: true, title: true, blueprints: { where: { status: "PUBLISHED" }, select: { durationMinutes: true } } },
+      },
     },
   });
+  return tracks.map(({ exams, ...track }) => ({
+    ...track,
+    exams: exams.map(({ blueprints, ...exam }) => ({ ...exam, durationMinutes: blueprints[0].durationMinutes })),
+  }));
 }
