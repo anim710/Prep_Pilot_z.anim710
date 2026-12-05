@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/exams", "/attempts", "/library", "/tutor"];
+const PROTECTED_PREFIXES = ["/dashboard", "/exams", "/attempts", "/library", "/tutor", "/progress"];
 
 // Refreshes the Supabase session once per request and writes rotated tokens back as cookies.
 // The redirect here is only an optimistic check; pages and actions re-verify via src/lib/auth.ts.
