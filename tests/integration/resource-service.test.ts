@@ -4,16 +4,24 @@ import { prisma } from "@/lib/db";
 import { RESOURCES_BUCKET, getSupabaseAdmin } from "@/lib/supabase/admin";
 import {
   addLinkResource,
-  addPdfResource,
   deleteResource,
+  finishPdfUpload,
   getPdfDownloadUrl,
   listResources,
+  MAX_PDF_BYTES,
+  startPdfUpload,
 } from "@/server/resources/service";
+import { makePdf } from "../fixtures/pdf";
+import { putWithToken, uploadPdf } from "../fixtures/upload";
 
 const owner = randomUUID();
 const stranger = randomUUID();
-const pdf = (name = "notes.pdf") => new File([new TextEncoder().encode("%PDF-1.4\n% sample\n%%EOF\n")], name, { type: "application/pdf" });
 const code = (c: string) => expect.objectContaining({ name: "ResourceError", code: c });
+const objectExists = async (storagePath: string) => {
+  const [folder, name] = storagePath.split("/");
+  const { data } = await getSupabaseAdmin().storage.from(RESOURCES_BUCKET).list(folder, { search: name });
+  return (data ?? []).some((f) => f.name === name);
+};
 
 afterEach(async () => {
   const rows = await prisma.resource.findMany({ where: { ownerId: { in: [owner, stranger] } }, select: { storagePath: true } });
@@ -32,13 +40,34 @@ describe("resource service", () => {
     expect((await listResources(owner)).map((r) => r.title)).toEqual(["BB circular"]);
   });
 
-  it("rejects files whose bytes are not a PDF, whatever their name or type", async () => {
-    const fake = new File(["<html>not a pdf</html>"], "evil.pdf", { type: "application/pdf" });
-    await expect(addPdfResource(owner, { title: "Fake", file: fake })).rejects.toEqual(code("INVALID_INPUT"));
+  it("rejects and deletes an upload whose bytes are not a PDF, whatever its declared type", async () => {
+    const { storagePath, token } = await startPdfUpload(owner, { title: "Fake", sizeBytes: 22 });
+    await putWithToken(storagePath, token, new TextEncoder().encode("<html>not a pdf</html>"));
+
+    await expect(finishPdfUpload(owner, { title: "Fake", storagePath })).rejects.toEqual(code("INVALID_INPUT"));
+    expect(await objectExists(storagePath)).toBe(false);
+    expect(await listResources(owner)).toEqual([]);
+  });
+
+  it("only lets a user finish uploads in their own server-issued folder", async () => {
+    const { storagePath, token } = await startPdfUpload(owner, { title: "Mine", sizeBytes: 500 });
+    await putWithToken(storagePath, token, makePdf(["hello"]));
+
+    for (const forged of [storagePath, `${stranger}/../${storagePath}`, `${stranger}/x.pdf`, "../etc/passwd"]) {
+      await expect(finishPdfUpload(stranger, { title: "Stolen", storagePath: forged })).rejects.toEqual(code("INVALID_INPUT"));
+    }
+    expect(await listResources(stranger)).toEqual([]);
+    expect(await objectExists(storagePath)).toBe(true); // the owner's file is untouched
+    await getSupabaseAdmin().storage.from(RESOURCES_BUCKET).remove([storagePath]);
+  });
+
+  it("refuses to start an upload that is empty or over the size limit", async () => {
+    await expect(startPdfUpload(owner, { title: "Big", sizeBytes: MAX_PDF_BYTES + 1 })).rejects.toEqual(code("INVALID_INPUT"));
+    await expect(startPdfUpload(owner, { title: "Empty", sizeBytes: 0 })).rejects.toEqual(code("INVALID_INPUT"));
   });
 
   it("uploads a PDF, serves it only to its owner, and deletes the stored file", async () => {
-    const { id } = await addPdfResource(owner, { title: "Math notes", file: pdf() });
+    const { id } = await uploadPdf(owner, "Math notes", makePdf(["Percentages"]));
 
     const url = await getPdfDownloadUrl(owner, id);
     const body = await (await fetch(url)).text();

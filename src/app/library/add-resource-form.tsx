@@ -1,15 +1,53 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
+import { publicEnv } from "@/lib/env";
+import { RESOURCES_BUCKET } from "@/lib/supabase/buckets";
 import type { TopicOption } from "@/server/catalog";
-import { addResourceAction } from "./actions";
+import { addLinkAction, finishPdfUploadAction, startPdfUploadAction } from "./actions";
 
 export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
   const [kind, setKind] = useState<"PDF" | "LINK">("PDF");
-  const [state, formAction, pending] = useActionState(addResourceAction, {});
+  const [linkState, linkAction, linkPending] = useActionState(addLinkAction, {});
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [uploading, startUpload] = useTransition();
+  const pending = linkPending || uploading;
+  const error = kind === "PDF" ? pdfError : linkState.error;
+
+  // The file goes straight from the browser to Storage with a one-time signed URL, so large PDFs
+  // never pass through a server function (serverless hosts cap request bodies at a few MB).
+  const uploadPdf = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const file = data.get("file");
+    const input = { title: String(data.get("title") ?? ""), topicId: String(data.get("topicId") ?? "") };
+    if (!(file instanceof File) || file.size === 0) return setPdfError("Choose a PDF file.");
+
+    setPdfError(null);
+    startUpload(async () => {
+      const started = await startPdfUploadAction({ ...input, sizeBytes: file.size });
+      if (!started.storagePath || !started.token) return setPdfError(started.error ?? "Upload failed. Please try again.");
+
+      const supabase = createBrowserClient(publicEnv.NEXT_PUBLIC_SUPABASE_URL, publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+      const { error: uploadError } = await supabase.storage
+        .from(RESOURCES_BUCKET)
+        .uploadToSignedUrl(started.storagePath, started.token, file, { contentType: "application/pdf" });
+      if (uploadError) return setPdfError("Upload failed. Check your connection and try again.");
+
+      const finished = await finishPdfUploadAction({ ...input, storagePath: started.storagePath });
+      if (finished.error) return setPdfError(finished.error);
+      form.reset();
+    });
+  };
 
   return (
-    <form action={formAction} className="flex flex-col gap-3 rounded-lg border p-4">
+    <form
+      action={kind === "LINK" ? linkAction : undefined}
+      onSubmit={kind === "PDF" ? uploadPdf : undefined}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
       <fieldset className="flex gap-4 text-sm">
         <legend className="sr-only">Resource type</legend>
         {(["PDF", "LINK"] as const).map((k) => (
@@ -47,10 +85,10 @@ export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
         </select>
       </label>
 
-      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       <button disabled={pending} className="self-start rounded bg-black px-4 py-2 text-white disabled:opacity-50">
-        {pending ? "Saving…" : "Add to library"}
+        {uploading ? "Uploading…" : pending ? "Saving…" : "Add to library"}
       </button>
     </form>
   );

@@ -4,8 +4,9 @@ import { prisma } from "@/lib/db";
 import { RESOURCES_BUCKET, getSupabaseAdmin } from "@/lib/supabase/admin";
 import { AiError, type AiProvider, type EmbedRequest } from "@/server/ai/provider";
 import { indexResource, PDF_LIMITS, requestReindex, searchLibrary } from "@/server/library-search/service";
-import { addLinkResource, addPdfResource } from "@/server/resources/service";
+import { addLinkResource } from "@/server/resources/service";
 import { makePdf } from "../fixtures/pdf";
+import { uploadPdf } from "../fixtures/upload";
 
 const owner = randomUUID();
 const stranger = randomUUID();
@@ -36,7 +37,7 @@ function fakeProvider(options: { failEmbed?: boolean } = {}) {
 }
 
 const upload = (title: string, pages: string[], who = owner) =>
-  addPdfResource(who, { title, file: new File([makePdf(pages)], "notes.pdf", { type: "application/pdf" }) });
+  uploadPdf(who, title, makePdf(pages));
 
 const statusOf = (id: string) =>
   prisma.resource.findUniqueOrThrow({ where: { id }, select: { indexStatus: true, indexNote: true } });

@@ -8,7 +8,7 @@ import { toActionError, type ActionResult } from "@/server/action-result";
 import { getAiProvider } from "@/server/ai";
 import { createRateLimiter } from "@/server/rate-limit";
 import { indexResource, requestReindex } from "@/server/library-search/service";
-import { addLinkResource, addPdfResource, deleteResource } from "@/server/resources/service";
+import { addLinkResource, deleteResource, finishPdfUpload, startPdfUpload } from "@/server/resources/service";
 
 // Indexing (text extraction + embeddings) takes seconds, so it runs after the response is sent;
 // the library page shows its status. shortcut: after() is best-effort and is lost if the server
@@ -20,17 +20,36 @@ function indexInBackground(ownerId: string, resourceId: string): void {
   after(() => indexResource(getAiProvider, ownerId, resourceId));
 }
 
-export async function addResourceAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+export async function addLinkAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
   const user = await getCurrentUser();
-  const input = { title: formData.get("title"), topicId: formData.get("topicId") };
   try {
-    if (formData.get("kind") === "LINK") {
-      await addLinkResource(user.id, { ...input, url: formData.get("url") });
-    } else {
-      await indexingLimiter.check(user.id);
-      const { id } = await addPdfResource(user.id, { ...input, file: formData.get("file") });
-      indexInBackground(user.id, id);
-    }
+    await addLinkResource(user.id, { title: formData.get("title"), url: formData.get("url"), topicId: formData.get("topicId") });
+  } catch (error) {
+    return toActionError(error);
+  }
+  refresh();
+  return {};
+}
+
+type PdfUploadInput = { title: string; topicId: string };
+
+export async function startPdfUploadAction(
+  input: PdfUploadInput & { sizeBytes: number },
+): Promise<ActionResult & { storagePath?: string; token?: string }> {
+  const user = await getCurrentUser();
+  try {
+    await indexingLimiter.check(user.id);
+    return await startPdfUpload(user.id, input);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function finishPdfUploadAction(input: PdfUploadInput & { storagePath: string }): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  try {
+    const { id } = await finishPdfUpload(user.id, input);
+    indexInBackground(user.id, id);
   } catch (error) {
     return toActionError(error);
   }

@@ -26,6 +26,8 @@ npm run dev                   # http://localhost:3000
 
 Supabase Studio (database browser) runs at http://127.0.0.1:54323.
 
+To put the app online (Supabase cloud + Vercel), follow [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ### Database notes
 
 - Prisma owns the schema (`prisma/schema.prisma`, migrations in `prisma/migrations`).
@@ -37,6 +39,8 @@ Supabase Studio (database browser) runs at http://127.0.0.1:54323.
 
 - Set `GEMINI_API_KEY` in `.env` (free key: https://aistudio.google.com/apikey). Without it the app works and
   AI features show a "not set up" message.
+- PDFs upload from the browser straight to Supabase Storage with a one-time signed URL (no server
+  request-size limit); the server then checks the stored bytes before saving the record.
 - Uploaded PDFs are indexed for search after upload: text is extracted (unpdf), split into passages and
   embedded with Gemini into pgvector (`resource_chunks`). The library page shows each PDF's status, with a
   Re-index button. Scanned PDFs (images only) have no text and can't be indexed yet.

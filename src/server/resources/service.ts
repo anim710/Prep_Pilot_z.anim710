@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { RESOURCES_BUCKET, getSupabaseAdmin } from "@/lib/supabase/admin";
 import { DomainError } from "@/server/errors";
@@ -55,29 +56,67 @@ export async function addLinkResource(ownerId: string, input: { title: unknown; 
   return prisma.resource.create({ data: { ownerId, title, kind: "LINK", url, topicId }, select: { id: true } });
 }
 
-export async function addPdfResource(ownerId: string, input: { title: unknown; file: unknown; topicId?: unknown }) {
+const sizeSchema = z
+  .number({ error: "Choose a PDF file." })
+  .int()
+  .min(1, "Choose a PDF file.")
+  .max(MAX_PDF_BYTES, "PDF must be 20 MB or smaller.");
+
+// PDFs go from the browser straight to Storage: serverless hosts cap request bodies (~4.5 MB on
+// Vercel), so the file never passes through a server function.
+// Step 1: hand out a one-time signed upload URL for a server-chosen path in the owner's folder.
+// shortcut: an upload that is started but never finished leaves an orphaned file; add a cleanup job
+// for files with no resources row if storage use matters.
+export async function startPdfUpload(ownerId: string, input: { title: unknown; topicId?: unknown; sizeBytes: unknown }) {
+  parse(titleSchema, input.title);
+  parse(sizeSchema, input.sizeBytes);
+  await assertTopicExists(parse(topicIdSchema, input.topicId || undefined));
+
+  const { data, error } = await getSupabaseAdmin()
+    .storage.from(RESOURCES_BUCKET)
+    .createSignedUploadUrl(`${ownerId}/${randomUUID()}.pdf`);
+  if (error || !data) throw new Error(`Could not create an upload URL for ${ownerId}: ${error?.message}`);
+  return { storagePath: data.path, token: data.token };
+}
+
+// Only paths startPdfUpload could have issued to this owner: "<ownerId>/<uuid>.pdf".
+function isOwnUploadPath(ownerId: string, storagePath: unknown): storagePath is string {
+  if (typeof storagePath !== "string") return false;
+  const [folder, file, ...rest] = storagePath.split("/");
+  return folder === ownerId && rest.length === 0 && file.endsWith(".pdf") && z.uuid().safeParse(file.slice(0, -4)).success;
+}
+
+// Step 2: check what actually landed in Storage, then record it.
+export async function finishPdfUpload(ownerId: string, input: { title: unknown; topicId?: unknown; storagePath: unknown }) {
   const title = parse(titleSchema, input.title);
   const topicId = parse(topicIdSchema, input.topicId || undefined);
-  if (!(input.file instanceof File) || input.file.size === 0) throw new ResourceError("INVALID_INPUT", "Choose a PDF file.");
-  if (input.file.size > MAX_PDF_BYTES) throw new ResourceError("INVALID_INPUT", "PDF must be 20 MB or smaller.");
-
-  // Check the bytes, not the client-supplied MIME type or file name.
-  const bytes = new Uint8Array(await input.file.arrayBuffer());
-  if (!PDF_MAGIC.every((b, i) => bytes[i] === b)) throw new ResourceError("INVALID_INPUT", "That file is not a PDF.");
+  if (!isOwnUploadPath(ownerId, input.storagePath)) throw new ResourceError("INVALID_INPUT", "Upload not found. Please try again.");
+  const storagePath = input.storagePath;
   await assertTopicExists(topicId);
 
-  // Server-generated path: user input never reaches the storage key.
-  const storagePath = `${ownerId}/${randomUUID()}.pdf`;
   const storage = getSupabaseAdmin().storage.from(RESOURCES_BUCKET);
-  const { error: uploadError } = await storage.upload(storagePath, bytes, { contentType: "application/pdf", upsert: false });
-  if (uploadError) throw new Error(`Storage upload failed for ${storagePath}: ${uploadError.message}`);
+  const { data: file } = await storage.download(storagePath);
+  if (!file) throw new ResourceError("INVALID_INPUT", "Upload not found. Please try again.");
+
+  // Check the stored bytes, not the browser's declared type, name or size.
+  const head = new Uint8Array(await file.slice(0, PDF_MAGIC.length).arrayBuffer());
+  const problem =
+    file.size > MAX_PDF_BYTES ? "PDF must be 20 MB or smaller." : !PDF_MAGIC.every((b, i) => head[i] === b) ? "That file is not a PDF." : null;
+  if (problem) {
+    await storage.remove([storagePath]);
+    throw new ResourceError("INVALID_INPUT", problem);
+  }
 
   try {
     return await prisma.resource.create({
-      data: { ownerId, title, kind: "PDF", storagePath, sizeBytes: bytes.byteLength, topicId, indexStatus: "PENDING" },
+      data: { ownerId, title, kind: "PDF", storagePath, sizeBytes: file.size, topicId, indexStatus: "PENDING" },
       select: { id: true },
     });
   } catch (error) {
+    // Finished twice (double click): the first row owns the file, so keep it.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new ResourceError("INVALID_INPUT", "This file is already in your library.");
+    }
     // Don't leave an orphaned file if the row could not be written.
     await storage.remove([storagePath]);
     throw error;

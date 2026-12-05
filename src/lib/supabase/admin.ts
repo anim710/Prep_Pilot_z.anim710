@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { publicEnv } from "@/lib/env";
 
-export const RESOURCES_BUCKET = "resources";
+export { RESOURCES_BUCKET } from "./buckets";
 
 let client: SupabaseClient | undefined;
 
