@@ -1,8 +1,27 @@
 import { ApiError } from "@google/genai";
 import { describe, expect, it } from "vitest";
-import { RETRY, retryDelayMs } from "./gemini";
+import { EMBED_BATCH, embedBatches, RETRY, retryDelayMs } from "./gemini";
 
 const apiError = (status: number, message = "error") => new ApiError({ status, message });
+
+describe("embedBatches", () => {
+  it("keeps every request under the free tier's per-minute token budget, in order", () => {
+    // Regression: 100 chunks of ~2000 chars went out as one ~50k-token request, over the 30k/min limit.
+    const texts = Array.from({ length: 218 }, (_, i) => `${i} ${"x".repeat(1995)}`);
+    const batches = embedBatches(texts);
+    expect(batches.flat()).toEqual(texts);
+    for (const batch of batches) {
+      expect(batch.length).toBeLessThanOrEqual(EMBED_BATCH.maxTexts);
+      expect(batch.join("").length).toBeLessThanOrEqual(EMBED_BATCH.maxChars);
+    }
+  });
+
+  it("caps the number of texts per request and still sends an oversized text alone", () => {
+    expect(embedBatches(Array(150).fill("a")).map((b) => b.length)).toEqual([EMBED_BATCH.maxTexts, 50]);
+    const huge = "y".repeat(EMBED_BATCH.maxChars + 1);
+    expect(embedBatches(["a", huge, "b"])).toEqual([["a"], [huge], ["b"]]);
+  });
+});
 
 describe("retryDelayMs", () => {
   it("waits for Google's suggested delay on a quota error", () => {

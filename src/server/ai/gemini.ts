@@ -13,9 +13,26 @@ import {
 const REQUEST_TIMEOUT_MS = 30_000;
 // A grounded answer runs Google searches before writing, so it needs longer than a plain one.
 const SEARCH_TIMEOUT_MS = 60_000;
-// The Gemini API embeds at most 100 texts per request; on the free tier each text counts toward a
-// 100-per-minute quota, so a large PDF needs to wait between batches.
-const EMBED_BATCH_SIZE = 100;
+// The Gemini API embeds at most 100 texts per request, and the free tier allows 30k input tokens per
+// minute. A request over that can never succeed, so each one stays well under it (40k chars is ~10k
+// English tokens; Bangla packs fewer chars per token); the retry below waits out the minute between them.
+export const EMBED_BATCH = { maxTexts: 100, maxChars: 40_000 };
+
+export function embedBatches(texts: string[]): string[][] {
+  const batches: string[][] = [];
+  let chars = Infinity;
+  for (const text of texts) {
+    const last = batches.at(-1);
+    if (!last || last.length === EMBED_BATCH.maxTexts || chars + text.length > EMBED_BATCH.maxChars) {
+      batches.push([text]);
+      chars = text.length;
+    } else {
+      last.push(text);
+      chars += text.length;
+    }
+  }
+  return batches;
+}
 
 // Indexing runs in the background and can wait out a per-minute quota; a chat query cannot.
 export const RETRY = { documentAttempts: 4, baseMs: 5_000, maxMs: 65_000, jitterMs: 1_000 };
@@ -45,8 +62,7 @@ export class GeminiProvider implements AiProvider {
   async embed({ texts, purpose, dimensions }: EmbedRequest): Promise<number[][]> {
     const vectors: number[][] = [];
     const maxAttempts = purpose === "document" ? RETRY.documentAttempts : 1;
-    for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
-      const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
+    for (const batch of embedBatches(texts)) {
       let embeddings;
       for (let attempt = 1; ; attempt++) {
         try {
@@ -121,7 +137,8 @@ export class GeminiProvider implements AiProvider {
       });
     } catch (error) {
       console.error(JSON.stringify({ event: "ai.gemini.search_error", model: this.model, error: String(error) }));
-      throw new AiError("UNAVAILABLE", "Web search is unavailable right now. Please try again later.");
+      // Usually the free tier's grounding quota (429); the topic page still offers official links and the library.
+      throw new AiError("UNAVAILABLE", "Web search is temporarily unavailable.");
     }
     const grounding = response.candidates?.[0]?.groundingMetadata;
     const links = await resolveGroundingLinks(grounding?.groundingChunks ?? []);
