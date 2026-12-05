@@ -1,10 +1,25 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import { AiError, type AiProvider, type EmbedRequest, type GenerateRequest } from "./provider";
 
 const REQUEST_TIMEOUT_MS = 30_000;
-// The Gemini API embeds at most 100 texts per request.
+// The Gemini API embeds at most 100 texts per request; on the free tier each text counts toward a
+// 100-per-minute quota, so a large PDF needs to wait between batches.
 const EMBED_BATCH_SIZE = 100;
+
+// Indexing runs in the background and can wait out a per-minute quota; a chat query cannot.
+export const RETRY = { documentAttempts: 4, baseMs: 5_000, maxMs: 65_000, jitterMs: 1_000 };
+
+// How long to wait before retrying a failed call, or null if retrying won't help.
+// Only quota (429) and overload (503) errors are transient; embedding is idempotent, so retrying is safe.
+export function retryDelayMs(error: unknown, attempt: number): number | null {
+  if (!(error instanceof ApiError) || (error.status !== 429 && error.status !== 503)) return null;
+  const hintSeconds = /retry in ([\d.]+)s/i.exec(error.message)?.[1];
+  const wait = hintSeconds ? Number(hintSeconds) * 1000 : RETRY.baseMs * 2 ** (attempt - 1);
+  return Math.min(wait, RETRY.maxMs) + Math.random() * RETRY.jitterMs;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class GeminiProvider implements AiProvider {
   private readonly client: GoogleGenAI;
@@ -19,23 +34,33 @@ export class GeminiProvider implements AiProvider {
 
   async embed({ texts, purpose, dimensions }: EmbedRequest): Promise<number[][]> {
     const vectors: number[][] = [];
+    const maxAttempts = purpose === "document" ? RETRY.documentAttempts : 1;
     for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
       const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
       let embeddings;
-      try {
-        const response = await this.client.models.embedContent({
-          model: this.embeddingModel,
-          contents: batch,
-          config: {
-            taskType: purpose === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT",
-            outputDimensionality: dimensions,
-            httpOptions: { timeout: REQUEST_TIMEOUT_MS },
-          },
-        });
-        embeddings = response.embeddings;
-      } catch (error) {
-        console.error(JSON.stringify({ event: "ai.gemini.embed_error", model: this.embeddingModel, error: String(error) }));
-        throw new AiError("UNAVAILABLE", "The AI service is unavailable right now. Please try again shortly.");
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const response = await this.client.models.embedContent({
+            model: this.embeddingModel,
+            contents: batch,
+            config: {
+              taskType: purpose === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT",
+              outputDimensionality: dimensions,
+              httpOptions: { timeout: REQUEST_TIMEOUT_MS },
+            },
+          });
+          embeddings = response.embeddings;
+          break;
+        } catch (error) {
+          const wait = attempt < maxAttempts ? retryDelayMs(error, attempt) : null;
+          console.error(
+            JSON.stringify({ event: "ai.gemini.embed_error", model: this.embeddingModel, attempt, retryInMs: wait, error: String(error) }),
+          );
+          if (wait === null) {
+            throw new AiError("UNAVAILABLE", "The AI service is unavailable right now. Please try again shortly.");
+          }
+          await sleep(wait);
+        }
       }
       const values = embeddings?.map((e) => e.values);
       if (values?.length !== batch.length || values.some((v) => v?.length !== dimensions)) {

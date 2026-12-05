@@ -1,7 +1,9 @@
-// ~1200 chars is a few paragraphs: enough context to answer from, small enough to stay on one idea.
-// The overlap keeps a sentence that straddles a boundary findable from either side.
-// maxChunks bounds embedding cost per document (about 480k characters, a large textbook).
-export const CHUNKING = { size: 1200, overlap: 200, maxChunks: 400 };
+// ~2000 chars (~500 tokens, well under the embedding model's 2048-token input) is a few paragraphs:
+// enough context to answer from while keeping the number of embedding requests low, since the
+// Gemini free tier allows 100 per minute. The overlap keeps a sentence that straddles a boundary
+// findable from either side. maxChunks bounds cost and indexing time per document (~600k characters,
+// a large textbook, about 3 minutes on the free tier).
+export const CHUNKING = { size: 2000, overlap: 250, maxChunks: 300 };
 
 export type TextChunk = { page: number; content: string };
 
