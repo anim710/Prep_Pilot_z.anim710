@@ -140,7 +140,7 @@
     "buckets": {
       "resources": {
         "public": false,
-        "file_size_limit": "20MiB",
+        "file_size_limit": "50MiB",
         "allowed_mime_types": ["application/pdf"]
       }
     },

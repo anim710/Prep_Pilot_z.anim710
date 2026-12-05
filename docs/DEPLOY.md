@@ -43,7 +43,7 @@ Storage → New bucket:
 
 - Name: `resources`
 - Public bucket: **off**
-- Restrict file size: **20 MB**
+- Restrict file size: **50 MB** (the free plan maximum)
 - Allowed MIME types: `application/pdf`
 
 **Check:** the bucket is listed with a lock icon (private).
@@ -89,7 +89,7 @@ Authentication → Sign In / Providers → Email:
 ## Good to know
 
 - **PDF uploads** go from the browser straight to Supabase Storage, so Vercel's request size limit
-  doesn't apply; the 20 MB cap comes from the app and the bucket.
+  doesn't apply; the 50 MB cap comes from the app and the bucket.
 - **Indexing large PDFs** waits out Gemini's free-tier limit (100 embeddings per minute), so a
   textbook takes 2–3 minutes. It runs after the upload response within Vercel's function time limit;
   if it's cut off, the PDF stays "Indexing…" — click Re-index.

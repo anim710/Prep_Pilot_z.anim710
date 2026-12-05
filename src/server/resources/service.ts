@@ -9,7 +9,7 @@ import { DomainError } from "@/server/errors";
 export type ResourceErrorCode = "NOT_FOUND" | "INVALID_INPUT";
 export class ResourceError extends DomainError<ResourceErrorCode> {}
 
-export const MAX_PDF_BYTES = 20 * 1024 * 1024;
+export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 const SIGNED_URL_TTL_SECONDS = 60;
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
@@ -60,7 +60,7 @@ const sizeSchema = z
   .number({ error: "Choose a PDF file." })
   .int()
   .min(1, "Choose a PDF file.")
-  .max(MAX_PDF_BYTES, "PDF must be 20 MB or smaller.");
+  .max(MAX_PDF_BYTES, "PDF must be 50 MB or smaller.");
 
 // PDFs go from the browser straight to Storage: serverless hosts cap request bodies (~4.5 MB on
 // Vercel), so the file never passes through a server function.
@@ -101,7 +101,7 @@ export async function finishPdfUpload(ownerId: string, input: { title: unknown; 
   // Check the stored bytes, not the browser's declared type, name or size.
   const head = new Uint8Array(await file.slice(0, PDF_MAGIC.length).arrayBuffer());
   const problem =
-    file.size > MAX_PDF_BYTES ? "PDF must be 20 MB or smaller." : !PDF_MAGIC.every((b, i) => head[i] === b) ? "That file is not a PDF." : null;
+    file.size > MAX_PDF_BYTES ? "PDF must be 50 MB or smaller." : !PDF_MAGIC.every((b, i) => head[i] === b) ? "That file is not a PDF." : null;
   if (problem) {
     await storage.remove([storagePath]);
     throw new ResourceError("INVALID_INPUT", problem);

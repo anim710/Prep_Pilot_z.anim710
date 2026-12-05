@@ -65,7 +65,7 @@ export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
 
       {kind === "PDF" ? (
         <label className="flex flex-col gap-1 text-sm">
-          PDF file (max 20 MB)
+          PDF file (max 50 MB)
           <input name="file" type="file" accept="application/pdf" required className="text-sm" />
         </label>
       ) : (
