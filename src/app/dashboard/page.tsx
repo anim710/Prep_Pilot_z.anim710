@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { listTracks } from "@/server/catalog";
+import { LanguageToggle, ThemeToggle } from "../_components/site-prefs";
 import { signOut } from "../login/actions";
 
 export default function DashboardPage() {
@@ -25,9 +26,11 @@ async function Dashboard() {
           <p className="text-sm text-zinc-500">Signed in as {user.email}</p>
         </div>
         <nav className="flex items-center gap-3">
-          <Link href="/progress" className="text-sm text-blue-700 underline">Progress</Link>
-          <Link href="/tutor"className="text-sm text-blue-700 underline">AI tutor</Link>
-          <Link href="/library" className="text-sm text-blue-700 underline">My library</Link>
+          <Link href="/progress" className="text-sm text-blue-700 dark:text-blue-400 underline">Progress</Link>
+          <Link href="/tutor"className="text-sm text-blue-700 dark:text-blue-400 underline">AI tutor</Link>
+          <Link href="/library" className="text-sm text-blue-700 dark:text-blue-400 underline">My library</Link>
+          <LanguageToggle />
+          <ThemeToggle />
           <form action={signOut}>
             <button className="rounded border px-3 py-1.5 text-sm">Sign out</button>
           </form>
@@ -38,12 +41,12 @@ async function Dashboard() {
         {tracks.map((track) => (
           <article key={track.id} className="flex flex-col gap-3 rounded-lg border p-5">
             <h2 className="text-lg font-medium">{track.name}</h2>
-            {track.description && <p className="text-sm text-zinc-600">{track.description}</p>}
+            {track.description && <p className="text-sm text-zinc-600 dark:text-zinc-400">{track.description}</p>}
             <p className="text-xs text-zinc-500">{track.subjects.map((s) => s.name).join(" · ")}</p>
             <ul className="flex flex-col gap-2">
               {track.exams.map((exam) => (
                 <li key={exam.id}>
-                  <Link href={`/exams/${exam.id}`} className="text-sm font-medium text-blue-700 underline">
+                  <Link href={`/exams/${exam.id}`} className="text-sm font-medium text-blue-700 dark:text-blue-400 underline">
                     {exam.title} ({exam.durationMinutes} min)
                   </Link>
                 </li>

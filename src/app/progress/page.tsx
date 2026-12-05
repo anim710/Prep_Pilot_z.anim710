@@ -8,7 +8,7 @@ export default function ProgressPage() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-10">
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-blue-700 underline">← Dashboard</Link>
+        <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← Dashboard</Link>
         <h1 className="text-2xl font-semibold">Your progress</h1>
       </header>
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading your progress…</p>}>
@@ -26,8 +26,8 @@ async function Progress() {
 
   if (topics.length === 0) {
     return (
-      <p className="text-sm text-zinc-600">
-        No submitted exams yet. <Link href="/dashboard" className="text-blue-700 underline">Take a mock exam</Link> to
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        No submitted exams yet. <Link href="/dashboard" className="text-blue-700 dark:text-blue-400 underline">Take a mock exam</Link> to
         see your accuracy by topic.
       </p>
     );
@@ -49,7 +49,7 @@ async function Progress() {
       <section>
         <h2 className="mb-2 font-medium">Focus next</h2>
         {weakest.length === 0 ? (
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
             No weak topics yet. A topic shows up here after {WEAK_TOPIC.minAnswered}+ answers below{" "}
             {WEAK_TOPIC.belowAccuracy}% accuracy.
           </p>
@@ -57,7 +57,7 @@ async function Progress() {
           <ul className="flex flex-col gap-1 text-sm">
             {weakest.map((t) => (
               <li key={`${t.track}/${t.subject}/${t.topic}`}>
-                <span className="font-medium text-red-700">{pct(t.accuracy)}</span> {t.topic}{" "}
+                <span className="font-medium text-red-700 dark:text-red-400">{pct(t.accuracy)}</span> {t.topic}{" "}
                 <span className="text-zinc-500">({t.subject}, {t.answered} answered)</span>
               </li>
             ))}

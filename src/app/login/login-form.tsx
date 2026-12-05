@@ -30,11 +30,11 @@ export function LoginForm() {
         />
       </label>
 
-      {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}
-      {state.message && <p role="status" className="text-sm text-green-700">{state.message}</p>}
+      {state.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
+      {state.message && <p role="status" className="text-sm text-green-700 dark:text-green-400">{state.message}</p>}
 
       <div className="flex gap-3">
-        <button name="intent" value="signin" disabled={pending} className="flex-1 rounded bg-black px-4 py-2 text-white disabled:opacity-50">
+        <button name="intent" value="signin" disabled={pending} className="flex-1 rounded bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50">
           Sign in
         </button>
         <button name="intent" value="signup" disabled={pending} className="flex-1 rounded border px-4 py-2 disabled:opacity-50">

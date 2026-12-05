@@ -9,7 +9,7 @@ import { StartButton } from "./start-button";
 export default function ExamPage({ params }: PageProps<"/exams/[examId]">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-10">
-      <Link href="/dashboard" className="text-sm text-blue-700 underline">← Dashboard</Link>
+      <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← Dashboard</Link>
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading exam…</p>}>
         <ExamOverview params={params} />
       </Suspense>
@@ -51,7 +51,7 @@ async function ExamOverview({ params }: { params: Promise<{ examId: string }> })
           ))}
         </ul>
       </section>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
         The timer runs on the server. Answers save as you choose them, and the paper submits itself when time is up.
       </p>
       <StartButton examId={exam.id} />

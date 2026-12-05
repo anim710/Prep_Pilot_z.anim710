@@ -85,9 +85,9 @@ export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
         </select>
       </label>
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      <button disabled={pending} className="self-start rounded bg-black px-4 py-2 text-white disabled:opacity-50">
+      <button disabled={pending} className="self-start rounded bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50">
         {uploading ? "Uploading…" : pending ? "Saving…" : "Add to library"}
       </button>
     </form>

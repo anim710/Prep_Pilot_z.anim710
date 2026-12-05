@@ -68,17 +68,17 @@ export function ExamRunner({ attemptId, examTitle, deadlineIso, questions }: Pro
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white py-3">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-3">
         <div>
           <h1 className="text-lg font-semibold">{examTitle}</h1>
           <p className="text-sm text-zinc-500">{answeredCount} of {questions.length} answered</p>
         </div>
-        <p aria-live="polite" className={`font-mono text-xl tabular-nums ${lowTime ? "text-red-600" : ""}`}>
+        <p aria-live="polite" className={`font-mono text-xl tabular-nums ${lowTime ? "text-red-600 dark:text-red-400" : ""}`}>
           {remainingMs === null ? "--:--" : formatRemaining(remainingMs)}
         </p>
       </header>
 
-      {error && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded bg-red-50 dark:bg-red-950/50 p-3 text-sm text-red-700 dark:text-red-400">{error}</p>}
 
       <ol className="flex flex-col gap-6">
         {questions.map((q, index) => (
@@ -111,7 +111,7 @@ export function ExamRunner({ attemptId, examTitle, deadlineIso, questions }: Pro
           if (window.confirm(`Submit now? ${questions.length - answeredCount} question(s) unanswered.`)) submit();
         }}
         disabled={submitting}
-        className="self-start rounded bg-black px-5 py-2.5 text-white disabled:opacity-50"
+        className="self-start rounded bg-zinc-900 px-5 py-2.5 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50"
       >
         {submitting ? "Submitting…" : "Submit exam"}
       </button>

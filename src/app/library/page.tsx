@@ -9,7 +9,7 @@ import { AddResourceForm } from "./add-resource-form";
 export default function LibraryPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <Link href="/dashboard" className="text-sm text-blue-700 underline">← Dashboard</Link>
+      <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← Dashboard</Link>
       <h1 className="text-2xl font-semibold">My library</h1>
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading library…</p>}>
         <Library />
@@ -20,8 +20,8 @@ export default function LibraryPage() {
 
 const INDEX_LABEL = {
   PENDING: { text: "Indexing for search… (refresh to update)", className: "text-zinc-500" },
-  READY: { text: "Searchable by the AI tutor", className: "text-green-700" },
-  FAILED: { text: "Not searchable", className: "text-red-600" },
+  READY: { text: "Searchable by the AI tutor", className: "text-green-700 dark:text-green-400" },
+  FAILED: { text: "Not searchable", className: "text-red-600 dark:text-red-400" },
 } as const;
 
 function formatSize(bytes: number): string {
@@ -58,20 +58,20 @@ async function Library() {
                 {r.kind === "PDF" && (
                   <form action={reindexResourceAction}>
                     <input type="hidden" name="resourceId" value={r.id} />
-                    <button className="text-zinc-600 underline">Re-index</button>
+                    <button className="text-zinc-600 dark:text-zinc-400 underline">Re-index</button>
                   </form>
                 )}
                 <a
                   href={r.kind === "PDF" ? `/library/${r.id}/file` : (r.url ?? "#")}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 underline"
+                  className="text-blue-700 dark:text-blue-400 underline"
                 >
                   Open
                 </a>
                 <form action={deleteResourceAction}>
                   <input type="hidden" name="resourceId" value={r.id} />
-                  <button className="text-red-600 underline">Delete</button>
+                  <button className="text-red-600 dark:text-red-400 underline">Delete</button>
                 </form>
               </div>
             </li>

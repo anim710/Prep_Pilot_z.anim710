@@ -65,12 +65,12 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
           <div
             key={i}
             className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${
-              t.role === "user" ? "self-end bg-black text-white" : "self-start bg-zinc-100"
+              t.role === "user" ? "self-end bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "self-start bg-zinc-100 dark:bg-zinc-800"
             }`}
           >
             {t.text}
             {t.sources && t.sources.length > 0 && (
-              <ol className="mt-2 list-decimal border-t pt-2 pl-5 text-xs text-zinc-600">
+              <ol className="mt-2 list-decimal border-t pt-2 pl-5 text-xs text-zinc-600 dark:text-zinc-400">
                 {t.sources.map((s, n) => (
                   <li key={n}>
                     <a href={`/library/${s.resourceId}/file`} target="_blank" rel="noopener noreferrer" className="underline">
@@ -86,7 +86,7 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
         {pending && <p className="text-sm text-zinc-500">Thinking…</p>}
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <form
         onSubmit={(e) => {
@@ -110,7 +110,7 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
           maxLength={2000}
           className="flex-1 rounded border px-3 py-2 text-sm"
         />
-        <button disabled={pending || !draft.trim()} className="rounded bg-black px-4 text-white disabled:opacity-50">
+        <button disabled={pending || !draft.trim()} className="rounded bg-zinc-900 px-4 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50">
           Send
         </button>
       </form>

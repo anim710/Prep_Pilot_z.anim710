@@ -32,7 +32,7 @@ async function Result({ params }: { params: Promise<{ attemptId: string }> }) {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <Link href="/dashboard" className="text-sm text-blue-700 underline">← Dashboard</Link>
+        <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← Dashboard</Link>
         <h1 className="text-2xl font-semibold">{result.examTitle}: result</h1>
         <p className="text-4xl font-semibold tabular-nums">
           {result.score} <span className="text-lg text-zinc-500">/ {result.maxScore}</span>
@@ -67,7 +67,7 @@ async function Result({ params }: { params: Promise<{ attemptId: string }> }) {
             <ul className="mb-3 flex flex-col gap-1">
               {q.options.map((o) => {
                 const chosen = o.id === q.selectedOptionId;
-                const style = o.isCorrect ? "font-medium text-green-700" : chosen ? "text-red-600 line-through" : "";
+                const style = o.isCorrect ? "font-medium text-green-700 dark:text-green-400" : chosen ? "text-red-600 dark:text-red-400 line-through" : "";
                 return (
                   <li key={o.id} className={style}>
                     {o.isCorrect ? "✓ " : chosen ? "✗ " : "• "}{o.text}{chosen ? " (your answer)" : ""}
@@ -76,7 +76,7 @@ async function Result({ params }: { params: Promise<{ attemptId: string }> }) {
               })}
             </ul>
             {q.selectedOptionId === null && <p className="mb-2 text-zinc-500">Not answered.</p>}
-            {q.explanation && <p className="rounded bg-zinc-50 p-2 text-zinc-700">{q.explanation}</p>}
+            {q.explanation && <p className="rounded bg-zinc-50 dark:bg-zinc-900 p-2 text-zinc-700 dark:text-zinc-300">{q.explanation}</p>}
             <ExplainButton attemptId={attemptId} questionIndex={index} />
           </article>
         ))}
