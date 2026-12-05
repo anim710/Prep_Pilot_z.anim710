@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import type { AiProvider } from "@/server/ai/provider";
 import { DomainError } from "@/server/errors";
+import { officialResources } from "./official-resources";
 import { getProgress } from "@/server/progress/service";
 import { buildPath } from "./path";
 
@@ -86,7 +87,7 @@ export async function getTopic(userId: string, topicIdInput: unknown) {
     select: {
       id: true,
       name: true,
-      subject: { select: { name: true, track: { select: { name: true, slug: true } } } },
+      subject: { select: { name: true, slug: true, track: { select: { name: true, slug: true } } } },
       lesson: { select: { content: true } },
       webSearch: { select: { summary: true, links: true, suggestionsHtml: true, fetchedAt: true } },
       progress: { where: { userId }, select: { completedAt: true } },
@@ -110,6 +111,7 @@ export async function getTopic(userId: string, topicIdInput: unknown) {
     lesson: topic.lesson?.content ?? null,
     web: topic.webSearch ? toWebResult(topic.webSearch) : null,
     webStale: !topic.webSearch || Date.now() - topic.webSearch.fetchedAt.getTime() >= LEARNING.webSearchTtlMs,
+    official: officialResources(topic.subject.track.slug, topic.subject.slug),
     done: topic.progress.length > 0,
     resources: topic.resources,
     questions: topic.questions,

@@ -40,7 +40,7 @@ export function LessonPanel({ topicId, initial }: { topicId: string; initial: st
     return (
       <div className="whitespace-pre-wrap text-sm leading-relaxed">
         <p className="mb-2 text-xs font-medium text-amber-700 dark:text-amber-400">
-          <T en="AI-generated lesson: it may contain mistakes. Check exam facts against the official notice." bn="এআই-লিখিত পাঠ: এতে ভুল থাকতে পারে। পরীক্ষা-সংক্রান্ত তথ্য অফিসিয়াল বিজ্ঞপ্তির সাথে মিলিয়ে নিন।" />
+          <T en="AI draft – Unverified. It may contain mistakes; check exam facts against the official notice." bn="এআই খসড়া – যাচাই করা হয়নি। এতে ভুল থাকতে পারে; পরীক্ষা-সংক্রান্ত তথ্য অফিসিয়াল বিজ্ঞপ্তির সাথে মিলিয়ে নিন।" />
         </p>
         {lesson}
       </div>

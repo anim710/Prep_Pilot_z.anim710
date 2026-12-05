@@ -72,6 +72,22 @@ async function Topic({ params }: { params: Promise<{ topicId: string }> }) {
         )}
       </section>
 
+      {topic.official.length > 0 && (
+        <section className={card}>
+          <h2 className="font-medium"><T en="Official and free resources" bn="অফিসিয়াল ও ফ্রি রিসোর্স" /></h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {topic.official.map((l) => (
+              <li key={l.url}>
+                <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline dark:text-blue-400">{l.title}</a>
+              </li>
+            ))}
+          </ul>
+          <Link href="/library" className="self-start text-sm text-blue-700 underline dark:text-blue-400">
+            <T en="Open my library →" bn="আমার লাইব্রেরি খুলুন →" />
+          </Link>
+        </section>
+      )}
+
       <section className={card}>
         <h2 className="font-medium"><T en="Find resources online" bn="অনলাইনে রিসোর্স খুঁজুন" /></h2>
         <WebResources

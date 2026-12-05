@@ -85,14 +85,23 @@ Authentication → Sign In / Providers → Email:
 2. Take a mock exam, submit → the result page, then `/progress` shows your accuracy.
 3. Library → upload a PDF → refresh after a minute → "Searchable by the AI tutor".
 4. AI tutor → tick "Search my library" → ask about your PDF → the answer cites it.
+5. Dashboard → "Learning path" → open a topic: the lesson appears (about 10 s the first time),
+   "Official and free resources" lists links, and a practice answer is marked right or wrong.
+6. Sign out, open `/learn/it-software-jobs` → you land on the login page.
 
 ## Good to know
 
+- **Online resource search is optional.** It uses Gemini with Google Search grounding, which the
+  free tier doesn't cover: without billing, "Find resources online" shows "Web search is temporarily
+  unavailable." Lessons, the tutor, official links and the library keep working.
 - **PDF uploads** go from the browser straight to Supabase Storage, so Vercel's request size limit
   doesn't apply; the 50 MB cap comes from the app and the bucket.
-- **Indexing large PDFs** waits out Gemini's free-tier limit (100 embeddings per minute), so a
-  textbook takes 2–3 minutes. It runs after the upload response within Vercel's function time limit;
-  if it's cut off, the PDF stays "Indexing…" — click Re-index.
+- **Indexing PDFs** waits out Gemini's free-tier embedding limit (30,000 tokens per minute), about
+  one minute per 15–20 pages: a 109-page PDF took 6 minutes. It runs after the upload response
+  inside Vercel's function time limit (300 s on Hobby), so PDFs over roughly 80 pages can be cut off
+  and stay "Indexing…"; Re-index will be cut off the same way.
+- **Tests run against the local database only** (`npx supabase start`, then override
+  `DATABASE_URL` and the Supabase keys). Your `.env` points at the cloud; tests there write junk rows.
 - **Future schema changes:** after pulling new migrations, repeat step 3 (`migrate deploy` only).
   Never run `prisma migrate dev` against the cloud database.
 - **Secrets:** keep them only in Vercel and your local `.env`. If one leaks, rotate it in the

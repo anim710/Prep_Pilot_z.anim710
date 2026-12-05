@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import type { AiProvider, WebSearchRequest } from "@/server/ai/provider";
+import { AiError, type AiProvider, type WebSearchRequest } from "@/server/ai/provider";
 import {
   checkPracticeAnswer,
   findWebResources,
@@ -142,5 +142,19 @@ describe("AI content cache", () => {
     expect(calls.search).toHaveLength(2);
     expect(refreshed.summary).toBe("Summary 2");
     expect(calls.search[0].query).toContain((await getTopic(owner, topicId)).name);
+  });
+
+  it("keeps the topic usable when web search is out of quota", async () => {
+    const { provider } = fakeProvider();
+    provider.searchWeb = async () => {
+      throw new AiError("UNAVAILABLE", "Web search is temporarily unavailable.");
+    };
+
+    await expect(findWebResources(provider, topicId)).rejects.toThrow("Web search is temporarily unavailable.");
+    expect(await prisma.topicWebSearch.count({ where: { topicId } })).toBe(0); // nothing half-cached
+    expect(await getOrCreateLesson(provider, topicId)).toBe("Lesson 1"); // other AI features unaffected
+    const topic = await getTopic(owner, topicId);
+    expect(topic.web).toBeNull();
+    expect(topic.official.length).toBeGreaterThan(0);
   });
 });
