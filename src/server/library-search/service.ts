@@ -14,7 +14,24 @@ const SEARCH_RESULTS = 5;
 
 export type Passage = { resourceId: string; title: string; page: number; content: string };
 
-class IndexingError extends DomainError<"NO_TEXT" | "UNREADABLE"> {}
+// Resource limits for parsing untrusted PDFs (unpdf's "Process Untrusted PDFs" guidance).
+// shortcut: parsing runs in the server process; a crafted PDF can still burn CPU until the timeout
+// fires. Move extraction to a worker/child process with memory limits before opening to the public.
+export const PDF_LIMITS = { maxPages: 500, maxImagePixels: 16_777_216, extractTimeoutMs: 60_000 };
+
+class IndexingError extends DomainError<"NO_TEXT" | "UNREADABLE" | "TOO_LARGE"> {}
+
+async function withTimeout<T>(work: Promise<T>, ms: number, onTimeout: () => Error): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(onTimeout()), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Embeddings come from an external API: check the shape before it reaches SQL.
 function toVectorLiteral(values: number[] | undefined): string {
@@ -27,12 +44,30 @@ function toVectorLiteral(values: number[] | undefined): string {
 async function readPdfPages(storagePath: string): Promise<string[]> {
   const { data, error } = await getSupabaseAdmin().storage.from(RESOURCES_BUCKET).download(storagePath);
   if (error || !data) throw new Error(`Storage download failed for ${storagePath}: ${error?.message}`);
+  let pdf;
   try {
-    const pdf = await getDocumentProxy(new Uint8Array(await data.arrayBuffer()));
-    return (await extractText(pdf)).text;
+    pdf = await getDocumentProxy(new Uint8Array(await data.arrayBuffer()), { maxImageSize: PDF_LIMITS.maxImagePixels });
   } catch (error) {
     console.error(JSON.stringify({ event: "library.pdf_unreadable", storagePath, error: String(error) }));
     throw new IndexingError("UNREADABLE", "This PDF could not be read. It may be damaged or password-protected.");
+  }
+  try {
+    // Check before extracting: extractText walks every page in one call.
+    if (pdf.numPages > PDF_LIMITS.maxPages) {
+      throw new IndexingError("TOO_LARGE", `This PDF has ${pdf.numPages} pages; search supports up to ${PDF_LIMITS.maxPages}.`);
+    }
+    const { text } = await withTimeout(
+      extractText(pdf),
+      PDF_LIMITS.extractTimeoutMs,
+      () => new IndexingError("TOO_LARGE", "Reading this PDF took too long. Try a smaller file."),
+    );
+    return text;
+  } catch (error) {
+    if (error instanceof IndexingError) throw error;
+    console.error(JSON.stringify({ event: "library.pdf_unreadable", storagePath, error: String(error) }));
+    throw new IndexingError("UNREADABLE", "This PDF could not be read. It may be damaged or password-protected.");
+  } finally {
+    await pdf.loadingTask.destroy(); // frees the parsed document
   }
 }
 

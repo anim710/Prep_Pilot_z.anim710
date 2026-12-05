@@ -3,7 +3,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { RESOURCES_BUCKET, getSupabaseAdmin } from "@/lib/supabase/admin";
 import { AiError, type AiProvider, type EmbedRequest } from "@/server/ai/provider";
-import { indexResource, requestReindex, searchLibrary } from "@/server/library-search/service";
+import { indexResource, PDF_LIMITS, requestReindex, searchLibrary } from "@/server/library-search/service";
 import { addLinkResource, addPdfResource } from "@/server/resources/service";
 import { makePdf } from "../fixtures/pdf";
 
@@ -93,6 +93,15 @@ describe("library search", () => {
     await indexResource(() => fakeProvider({ failEmbed: true }).provider, owner, notes.id);
     expect(await statusOf(notes.id)).toEqual({ indexStatus: "FAILED", indexNote: expect.stringMatching(/unavailable/i) });
     expect(await prisma.resourceChunk.count({ where: { resourceId: notes.id } })).toBe(0);
+  });
+
+  it("refuses to extract a PDF with more pages than the limit, before parsing them", async () => {
+    const { provider, embedCalls } = fakeProvider();
+    const pages = Array.from({ length: PDF_LIMITS.maxPages + 1 }, (_, i) => `Page ${i}`);
+    const { id } = await upload("Huge", pages);
+    await indexResource(() => provider, owner, id);
+    expect(await statusOf(id)).toEqual({ indexStatus: "FAILED", indexNote: expect.stringMatching(/pages/i) });
+    expect(embedCalls).toHaveLength(0);
   });
 
   it("ignores other users' PDFs and links, and refuses to re-index them", async () => {
