@@ -33,6 +33,16 @@ Supabase Studio (database browser) runs at http://127.0.0.1:54323.
   The app reads data only on the server through Prisma. `tests/integration/api-lockdown.test.ts` enforces this.
 - Integration tests run against the real local database: keep `npx supabase start` running for `npm test`.
 
+### AI notes
+
+- Set `GEMINI_API_KEY` in `.env` (free key: https://aistudio.google.com/apikey). Without it the app works and
+  AI features show a "not set up" message.
+- Uploaded PDFs are indexed for search after upload: text is extracted (unpdf), split into passages and
+  embedded with Gemini into pgvector (`resource_chunks`). The library page shows each PDF's status, with a
+  Re-index button. Scanned PDFs (images only) have no text and can't be indexed yet.
+- In the AI tutor, "Search my library" answers from your passages and lists the sources.
+- Changing `GEMINI_EMBEDDING_MODEL` means re-indexing every PDF.
+
 ## Scripts
 
 | Command | What it does |

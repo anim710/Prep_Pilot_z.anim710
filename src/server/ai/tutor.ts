@@ -1,5 +1,6 @@
 import "server-only";
 import { getResult } from "@/server/exams/service";
+import type { Passage } from "@/server/library-search/service";
 import { AiError, type AiProvider, type ChatTurn } from "./provider";
 
 export const TUTOR_LIMITS = { maxMessageChars: 2000, maxHistoryTurns: 20, maxHistoryChars: 16_000 };
@@ -27,9 +28,22 @@ const TUTOR_SYSTEM = [
   "Answer in plain text without Markdown tables.",
 ].join(" ");
 
+// Passages are the learner's own PDFs; they only ever reach that learner's conversation.
+function libraryContext(passages: Passage[]): string {
+  if (passages.length === 0) {
+    return " The learner asked you to use their library, but no passages were found: say so briefly, then answer from general knowledge.";
+  }
+  const numbered = passages.map((p, i) => `[${i + 1}] "${p.title}", page ${p.page}: ${p.content}`).join("\n");
+  return [
+    " Answer from the learner's library passages below and cite them like [1].",
+    "If they don't contain the answer, say so, then answer from general knowledge and label it as such.",
+    `Library passages:\n${numbered}`,
+  ].join(" ");
+}
+
 export async function askTutor(
   provider: AiProvider,
-  input: { trackName?: string; history: ChatTurn[]; message: string },
+  input: { trackName?: string; history: ChatTurn[]; message: string; passages?: Passage[] },
 ): Promise<string> {
   const message = input.message.trim();
   if (!message) throw new AiError("INVALID_INPUT", "Type a question first.");
@@ -37,7 +51,9 @@ export async function askTutor(
     throw new AiError("INVALID_INPUT", `Keep questions under ${TUTOR_LIMITS.maxMessageChars} characters.`);
   }
 
-  const context = input.trackName ? ` The learner is preparing for: ${input.trackName}.` : "";
+  const context =
+    (input.trackName ? ` The learner is preparing for: ${input.trackName}.` : "") +
+    (input.passages ? libraryContext(input.passages) : "");
   return provider.generateText({
     system: TUTOR_SYSTEM + context,
     turns: [...recentHistory(input.history), { role: "user", text: message }],

@@ -9,6 +9,9 @@ function fakeProvider(reply = "ok") {
       calls.push(request);
       return reply;
     },
+    async embed() {
+      throw new Error("not used");
+    },
   };
   return { provider, calls };
 }
@@ -52,6 +55,23 @@ describe("askTutor", () => {
     // The oldest turn no longer fits; the orphaned model reply "a" goes too so the chat starts with the user.
     expect(sent.map((t) => t.text)).toEqual([big, "b"]);
     expect(sent.reduce((n, t) => n + t.text.length, 0)).toBeLessThanOrEqual(TUTOR_LIMITS.maxHistoryChars);
+  });
+
+  it("grounds the answer in numbered library passages with their source and page", async () => {
+    const { provider, calls } = fakeProvider();
+    await askTutor(provider, {
+      history: [],
+      message: "When was the Liberation War?",
+      passages: [{ resourceId: "r1", title: "History notes", page: 2, content: "The war was fought in 1971." }],
+    });
+    expect(calls[0].system).toContain('[1] "History notes", page 2: The war was fought in 1971.');
+    expect(calls[0].system).toMatch(/cite/i);
+  });
+
+  it("tells the model when the library had nothing relevant", async () => {
+    const { provider, calls } = fakeProvider();
+    await askTutor(provider, { history: [], message: "Explain recursion", passages: [] });
+    expect(calls[0].system).toMatch(/no passages/i);
   });
 
   it("rejects empty or over-long messages without calling the AI", async () => {

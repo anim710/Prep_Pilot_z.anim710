@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { listTopicOptions } from "@/server/catalog";
 import { listResources } from "@/server/resources/service";
-import { deleteResourceAction } from "./actions";
+import { deleteResourceAction, reindexResourceAction } from "./actions";
 import { AddResourceForm } from "./add-resource-form";
 
 export default function LibraryPage() {
@@ -17,6 +17,12 @@ export default function LibraryPage() {
     </main>
   );
 }
+
+const INDEX_LABEL = {
+  PENDING: { text: "Indexing for search… (refresh to update)", className: "text-zinc-500" },
+  READY: { text: "Searchable by the AI tutor", className: "text-green-700" },
+  FAILED: { text: "Not searchable", className: "text-red-600" },
+} as const;
 
 function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
@@ -41,8 +47,20 @@ async function Library() {
                   {r.kind === "PDF" ? `PDF · ${formatSize(r.sizeBytes ?? 0)}` : "Link"}
                   {r.topic && ` · ${r.topic.subject.name} › ${r.topic.name}`}
                 </p>
+                {r.indexStatus && (
+                  <p className={`text-xs ${INDEX_LABEL[r.indexStatus].className}`}>
+                    {INDEX_LABEL[r.indexStatus].text}
+                    {r.indexNote && `: ${r.indexNote}`}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-3">
+                {r.kind === "PDF" && (
+                  <form action={reindexResourceAction}>
+                    <input type="hidden" name="resourceId" value={r.id} />
+                    <button className="text-zinc-600 underline">Re-index</button>
+                  </form>
+                )}
                 <a
                   href={r.kind === "PDF" ? `/library/${r.id}/file` : (r.url ?? "#")}
                   target="_blank"

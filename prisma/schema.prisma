@@ -39,6 +39,13 @@ enum ResourceKind {
   LINK
 }
 
+// Search indexing of an uploaded PDF. Links are never indexed (status stays NULL).
+enum IndexStatus {
+  PENDING
+  READY
+  FAILED
+}
+
 model Track {
   id          String        @id @default(uuid()) @db.Uuid
   slug        String        @unique
@@ -93,9 +100,31 @@ model Resource {
   topicId     String?      @db.Uuid
   createdAt   DateTime     @default(now()) @db.Timestamptz
   topic       Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  indexStatus IndexStatus?
+  // Why indexing failed, or a note such as "only the first pages were indexed".
+  indexNote   String?
+  chunks      ResourceChunk[]
 
+  @@unique([id, ownerId])
   @@index([ownerId, createdAt])
   @@map("resources")
+}
+
+// A passage of a PDF with its embedding, for searching the owner's library.
+model ResourceChunk {
+  id         String                 @id @default(uuid()) @db.Uuid
+  resourceId String                 @db.Uuid
+  // Copied from the resource (the composite FK keeps it equal) so searches filter by owner directly.
+  ownerId    String                 @db.Uuid
+  position   Int
+  page       Int
+  content    String
+  embedding  Unsupported("vector(768)")
+  resource   Resource               @relation(fields: [resourceId, ownerId], references: [id, ownerId], onDelete: Cascade)
+
+  @@unique([resourceId, position])
+  @@index([ownerId])
+  @@map("resource_chunks")
 }
 
 model Question {

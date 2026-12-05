@@ -11,8 +11,13 @@ export type GenerateRequest = {
   temperature?: number;
 };
 
+// "document" embeds library passages; "query" embeds a question to search them with.
+export type EmbedRequest = { texts: string[]; purpose: "document" | "query"; dimensions: number };
+
 export interface AiProvider {
   generateText(request: GenerateRequest): Promise<string>;
+  // One vector of `dimensions` numbers per text, in input order.
+  embed(request: EmbedRequest): Promise<number[][]>;
 }
 
 export type AiErrorCode = "NOT_CONFIGURED" | "UNAVAILABLE" | "RATE_LIMITED" | "INVALID_INPUT";

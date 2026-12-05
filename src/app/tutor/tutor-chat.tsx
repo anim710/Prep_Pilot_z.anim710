@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { askTutorAction } from "./actions";
+import { askTutorAction, type Source } from "./actions";
 
-type Turn = { role: "user" | "model"; text: string };
+type Turn = { role: "user" | "model"; text: string; sources?: Source[] };
 
 // Matches TUTOR_LIMITS.maxHistoryTurns on the server, which rejects longer histories.
 const HISTORY_TURNS_SENT = 20;
@@ -12,6 +12,7 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
   const [trackId, setTrackId] = useState(tracks[0]?.id ?? "");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
+  const [useLibrary, setUseLibrary] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -25,11 +26,12 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
     startTransition(async () => {
       const result = await askTutorAction({
         trackId: trackId || undefined,
-        history: history.slice(-HISTORY_TURNS_SENT),
+        history: history.slice(-HISTORY_TURNS_SENT).map(({ role, text }) => ({ role, text })),
         message,
+        useLibrary,
       });
       if (result.reply) {
-        setTurns((t) => [...t, { role: "model", text: result.reply! }]);
+        setTurns((t) => [...t, { role: "model", text: result.reply!, sources: result.sources }]);
       } else {
         // Put the question back so the learner doesn't lose it.
         setTurns(history);
@@ -50,6 +52,10 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
           ))}
         </select>
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={useLibrary} onChange={(e) => setUseLibrary(e.target.checked)} />
+        Search my library (answers from your indexed PDFs, with sources)
+      </label>
 
       <div aria-live="polite" className="flex min-h-64 flex-col gap-3 rounded-lg border p-4">
         {turns.length === 0 && (
@@ -63,6 +69,18 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
             }`}
           >
             {t.text}
+            {t.sources && t.sources.length > 0 && (
+              <ol className="mt-2 list-decimal border-t pt-2 pl-5 text-xs text-zinc-600">
+                {t.sources.map((s, n) => (
+                  <li key={n}>
+                    <a href={`/library/${s.resourceId}/file`} target="_blank" rel="noopener noreferrer" className="underline">
+                      {s.title}
+                    </a>
+                    , page {s.page}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         ))}
         {pending && <p className="text-sm text-zinc-500">Thinking…</p>}

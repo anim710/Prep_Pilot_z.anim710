@@ -40,6 +40,8 @@ export async function listResources(ownerId: string) {
       url: true,
       sizeBytes: true,
       createdAt: true,
+      indexStatus: true,
+      indexNote: true,
       topic: { select: { name: true, subject: { select: { name: true } } } },
     },
   });
@@ -72,7 +74,7 @@ export async function addPdfResource(ownerId: string, input: { title: unknown; f
 
   try {
     return await prisma.resource.create({
-      data: { ownerId, title, kind: "PDF", storagePath, sizeBytes: bytes.byteLength, topicId },
+      data: { ownerId, title, kind: "PDF", storagePath, sizeBytes: bytes.byteLength, topicId, indexStatus: "PENDING" },
       select: { id: true },
     });
   } catch (error) {
