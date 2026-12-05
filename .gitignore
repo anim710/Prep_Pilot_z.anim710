@@ -40,3 +40,18 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+/src/generated/prisma
+
+# generated prisma client
+/src/generated/
+
+# local agent skills (installed by prisma init; junctions don't survive git)
+/.agents/
+/.claude/skills/
+/.windsurf/
+/skills-lock.json
+
+# supabase local
+/supabase/.temp/
+/supabase/.branches/

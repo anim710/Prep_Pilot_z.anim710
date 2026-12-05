@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TrackCategory {
+  GOVT_JOB
+  BANK_JOB
+  IT_JOB
+  LANGUAGE
+  ACADEMIC
+  OTHER
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// AI-generated questions start as DRAFT; only APPROVED questions are used in exams.
+enum QuestionStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+model Track {
+  id          String        @id @default(uuid()) @db.Uuid
+  slug        String        @unique
+  name        String
+  description String?
+  category    TrackCategory
+  createdAt   DateTime      @default(now()) @db.Timestamptz
+  subjects    Subject[]
+  exams       Exam[]
+
+  @@map("tracks")
+}
+
+model Subject {
+  id       String        @id @default(uuid()) @db.Uuid
+  trackId  String        @db.Uuid
+  slug     String
+  name     String
+  position Int           @default(0)
+  track    Track         @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  topics   Topic[]
+  sections ExamSection[]
+
+  @@unique([trackId, slug])
+  @@map("subjects")
+}
+
+model Topic {
+  id        String     @id @default(uuid()) @db.Uuid
+  subjectId String     @db.Uuid
+  slug      String
+  name      String
+  position  Int        @default(0)
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([subjectId, slug])
+  @@map("topics")
+}
+
+model Question {
+  id          String            @id @default(uuid()) @db.Uuid
+  topicId     String            @db.Uuid
+  stem        String
+  explanation String?
+  difficulty  Difficulty        @default(MEDIUM)
+  status      QuestionStatus    @default(DRAFT)
+  source      String?
+  createdAt   DateTime          @default(now()) @db.Timestamptz
+  topic       Topic             @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  options     QuestionOption[]
+  attemptRows AttemptQuestion[]
+
+  @@index([topicId, status])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String            @id @default(uuid()) @db.Uuid
+  questionId String            @db.Uuid
+  text       String
+  isCorrect  Boolean           @default(false)
+  position   Int
+  question   Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedIn AttemptQuestion[]
+
+  @@unique([questionId, position])
+  @@map("question_options")
+}
+
+model Exam {
+  id                   String        @id @default(uuid()) @db.Uuid
+  trackId              String        @db.Uuid
+  slug                 String
+  title                String
+  durationMinutes      Int
+  marksPerQuestion     Decimal       @default(1) @db.Decimal(5, 2)
+  negativeMarkPerWrong Decimal       @default(0) @db.Decimal(5, 2)
+  createdAt            DateTime      @default(now()) @db.Timestamptz
+  track                Track         @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  sections             ExamSection[]
+  attempts             ExamAttempt[]
+
+  @@unique([trackId, slug])
+  @@map("exams")
+}
+
+model ExamSection {
+  id            String  @id @default(uuid()) @db.Uuid
+  examId        String  @db.Uuid
+  subjectId     String  @db.Uuid
+  questionCount Int
+  position      Int
+  exam          Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subject       Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([examId, position])
+  @@map("exam_sections")
+}
+
+model ExamAttempt {
+  id          String            @id @default(uuid()) @db.Uuid
+  examId      String            @db.Uuid
+  // Supabase auth.users id; it lives in another schema, so Prisma holds no FK to it.
+  userId      String            @db.Uuid
+  status      AttemptStatus     @default(IN_PROGRESS)
+  startedAt   DateTime          @default(now()) @db.Timestamptz
+  deadlineAt  DateTime          @db.Timestamptz
+  submittedAt DateTime?         @db.Timestamptz
+  score       Decimal?          @db.Decimal(7, 2)
+  exam        Exam              @relation(fields: [examId], references: [id], onDelete: Restrict)
+  questions   AttemptQuestion[]
+
+  @@index([userId, startedAt])
+  @@map("exam_attempts")
+}
+
+model AttemptQuestion {
+  id               String          @id @default(uuid()) @db.Uuid
+  attemptId        String          @db.Uuid
+  questionId       String          @db.Uuid
+  position         Int
+  selectedOptionId String?         @db.Uuid
+  isCorrect        Boolean?
+  attempt          ExamAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         Question        @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption   QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@unique([attemptId, position])
+  @@map("attempt_questions")
+}

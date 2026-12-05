@@ -12,12 +12,25 @@ The first tracks are Bangladesh Bank AD and IT/Software jobs.
 
 ## Getting started
 
-Requires Node.js 22+.
+Requires Node.js 22+ and Docker Desktop (for the local Supabase stack).
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+cp .env.example .env          # local defaults work as-is
+npx supabase start            # local Postgres, Auth, Storage (first run downloads images)
+npm run db:migrate            # apply Prisma migrations
+npm run db:seed               # load sample tracks, questions and mock exams
+npm run dev                   # http://localhost:3000
 ```
+
+Supabase Studio (database browser) runs at http://127.0.0.1:54323.
+
+### Database notes
+
+- Prisma owns the schema (`prisma/schema.prisma`, migrations in `prisma/migrations`).
+- All app tables are locked out of Supabase's public Data API (RLS on, no grants).
+  The app reads data only on the server through Prisma. `tests/integration/api-lockdown.test.ts` enforces this.
+- Integration tests run against the real local database: keep `npx supabase start` running for `npm test`.
 
 ## Scripts
 
