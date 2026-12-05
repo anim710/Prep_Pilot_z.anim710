@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { T } from "@/app/_components/t";
 import { askTutorAction, type Source } from "./actions";
 
 type Turn = { role: "user" | "model"; text: string; sources?: Source[] };
@@ -44,9 +45,10 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm">
-        Preparing for
+        <T en="Preparing for" bn="প্রস্তুতি নিচ্ছেন" />
         <select value={trackId} onChange={(e) => setTrackId(e.target.value)} className="rounded border px-3 py-2">
-          <option value="">General</option>
+          {/* <option> holds plain text only, so it shows both languages. */}
+          <option value="">General / সাধারণ</option>
           {tracks.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
@@ -54,12 +56,20 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={useLibrary} onChange={(e) => setUseLibrary(e.target.checked)} />
-        Search my library (answers from your indexed PDFs, with sources)
+        <T
+          en="Search my library (answers from your indexed PDFs, with sources)"
+          bn="আমার লাইব্রেরিতে খুঁজুন (ইনডেক্স করা পিডিএফ থেকে উত্তর, সূত্রসহ)"
+        />
       </label>
 
       <div aria-live="polite" className="flex min-h-64 flex-col gap-3 rounded-lg border p-4">
         {turns.length === 0 && (
-          <p className="text-sm text-zinc-500">Ask anything: “Explain compound interest”, “Quiz me on SQL joins”…</p>
+          <p className="text-sm text-zinc-500">
+            <T
+              en="Ask anything: “Explain compound interest”, “Quiz me on SQL joins”…"
+              bn="যেকোনো কিছু জিজ্ঞেস করুন: “চক্রবৃদ্ধি সুদ বুঝিয়ে দাও”, “SQL join নিয়ে কুইজ নাও”…"
+            />
+          </p>
         )}
         {turns.map((t, i) => (
           <div
@@ -76,14 +86,14 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
                     <a href={`/library/${s.resourceId}/file`} target="_blank" rel="noopener noreferrer" className="underline">
                       {s.title}
                     </a>
-                    , page {s.page}
+                    , <T en="page" bn="পৃষ্ঠা" /> {s.page}
                   </li>
                 ))}
               </ol>
             )}
           </div>
         ))}
-        {pending && <p className="text-sm text-zinc-500">Thinking…</p>}
+        {pending && <p className="text-sm text-zinc-500"><T en="Thinking…" bn="ভাবছে…" /></p>}
       </div>
 
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -95,7 +105,7 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
         }}
         className="flex gap-2"
       >
-        <label className="sr-only" htmlFor="tutor-message">Your question</label>
+        <label className="sr-only" htmlFor="tutor-message"><T en="Your question" bn="আপনার প্রশ্ন" /></label>
         <textarea
           id="tutor-message"
           value={draft}
@@ -111,7 +121,7 @@ export function TutorChat({ tracks }: { tracks: { id: string; name: string }[] }
           className="flex-1 rounded border px-3 py-2 text-sm"
         />
         <button disabled={pending || !draft.trim()} className="rounded bg-zinc-900 px-4 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50">
-          Send
+          <T en="Send" bn="পাঠান" />
         </button>
       </form>
     </div>

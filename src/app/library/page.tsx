@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { T } from "@/app/_components/t";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { listTopicOptions } from "@/server/catalog";
@@ -9,9 +10,9 @@ import { AddResourceForm } from "./add-resource-form";
 export default function LibraryPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← Dashboard</Link>
-      <h1 className="text-2xl font-semibold">My library</h1>
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading library…</p>}>
+      <Link href="/dashboard" className="text-sm text-blue-700 dark:text-blue-400 underline">← <T en="Dashboard" bn="ড্যাশবোর্ড" /></Link>
+      <h1 className="text-2xl font-semibold"><T en="My library" bn="আমার লাইব্রেরি" /></h1>
+      <Suspense fallback={<p className="text-sm text-zinc-500"><T en="Loading library…" bn="লাইব্রেরি লোড হচ্ছে…" /></p>}>
         <Library />
       </Suspense>
     </main>
@@ -19,9 +20,9 @@ export default function LibraryPage() {
 }
 
 const INDEX_LABEL = {
-  PENDING: { text: "Indexing for search… (refresh to update)", className: "text-zinc-500" },
-  READY: { text: "Searchable by the AI tutor", className: "text-green-700 dark:text-green-400" },
-  FAILED: { text: "Not searchable", className: "text-red-600 dark:text-red-400" },
+  PENDING: { text: <T en="Indexing for search… (refresh to update)" bn="খোঁজার জন্য ইনডেক্স হচ্ছে… (আপডেট দেখতে রিফ্রেশ করুন)" />, className: "text-zinc-500" },
+  READY: { text: <T en="Searchable by the AI tutor" bn="এআই টিউটর খুঁজে দেখতে পারবে" />, className: "text-green-700 dark:text-green-400" },
+  FAILED: { text: <T en="Not searchable" bn="খোঁজা যাবে না" />, className: "text-red-600 dark:text-red-400" },
 } as const;
 
 function formatSize(bytes: number): string {
@@ -36,7 +37,12 @@ async function Library() {
     <>
       <AddResourceForm topics={topics} />
       {resources.length === 0 ? (
-        <p className="text-sm text-zinc-500">No resources yet. Upload a PDF or save a link to get started.</p>
+        <p className="text-sm text-zinc-500">
+          <T
+            en="No resources yet. Upload a PDF or save a link to get started."
+            bn="এখনো কিছু নেই। শুরু করতে একটি পিডিএফ আপলোড করুন বা লিংক সেভ করুন।"
+          />
+        </p>
       ) : (
         <ul className="flex flex-col divide-y rounded-lg border">
           {resources.map((r) => (
@@ -44,7 +50,7 @@ async function Library() {
               <div className="min-w-0">
                 <p className="truncate font-medium">{r.title}</p>
                 <p className="text-xs text-zinc-500">
-                  {r.kind === "PDF" ? `PDF · ${formatSize(r.sizeBytes ?? 0)}` : "Link"}
+                  {r.kind === "PDF" ? `PDF · ${formatSize(r.sizeBytes ?? 0)}` : <T en="Link" bn="লিংক" />}
                   {r.topic && ` · ${r.topic.subject.name} › ${r.topic.name}`}
                 </p>
                 {r.indexStatus && (
@@ -58,7 +64,7 @@ async function Library() {
                 {r.kind === "PDF" && (
                   <form action={reindexResourceAction}>
                     <input type="hidden" name="resourceId" value={r.id} />
-                    <button className="text-zinc-600 dark:text-zinc-400 underline">Re-index</button>
+                    <button className="text-zinc-600 dark:text-zinc-400 underline"><T en="Re-index" bn="আবার ইনডেক্স" /></button>
                   </form>
                 )}
                 <a
@@ -67,11 +73,11 @@ async function Library() {
                   rel="noopener noreferrer"
                   className="text-blue-700 dark:text-blue-400 underline"
                 >
-                  Open
+                  <T en="Open" bn="খুলুন" />
                 </a>
                 <form action={deleteResourceAction}>
                   <input type="hidden" name="resourceId" value={r.id} />
-                  <button className="text-red-600 dark:text-red-400 underline">Delete</button>
+                  <button className="text-red-600 dark:text-red-400 underline"><T en="Delete" bn="মুছুন" /></button>
                 </form>
               </div>
             </li>

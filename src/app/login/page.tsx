@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { T } from "@/app/_components/t";
 import { LanguageToggle, ThemeToggle } from "../_components/site-prefs";
 import { LoginForm } from "./login-form";
 
@@ -9,9 +10,9 @@ export default function LoginPage() {
         <LanguageToggle />
         <ThemeToggle />
       </div>
-      <h1 className="text-2xl font-semibold">Sign in to Prep Pilot</h1>
+      <h1 className="text-2xl font-semibold"><T en="Sign in to Prep Pilot" bn="প্রেপ পাইলটে সাইন ইন করুন" /></h1>
       {/* LoginForm reads ?next= from the URL, which is request-time data. */}
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-zinc-500"><T en="Loading…" bn="লোড হচ্ছে…" /></p>}>
         <LoginForm />
       </Suspense>
     </main>

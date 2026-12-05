@@ -5,6 +5,7 @@ import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { publicEnv } from "@/lib/env";
 import { RESOURCES_BUCKET } from "@/lib/supabase/buckets";
 import type { TopicOption } from "@/server/catalog";
+import { T } from "@/app/_components/t";
 import { addLinkAction, finishPdfUploadAction, startPdfUploadAction } from "./actions";
 
 export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
@@ -49,36 +50,37 @@ export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
       <fieldset className="flex gap-4 text-sm">
-        <legend className="sr-only">Resource type</legend>
+        <legend className="sr-only"><T en="Resource type" bn="ধরন" /></legend>
         {(["PDF", "LINK"] as const).map((k) => (
           <label key={k} className="flex items-center gap-1">
             <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-            {k === "PDF" ? "Upload PDF" : "Save link"}
+            {k === "PDF" ? <T en="Upload PDF" bn="পিডিএফ আপলোড" /> : <T en="Save link" bn="লিংক সেভ" />}
           </label>
         ))}
       </fieldset>
 
       <label className="flex flex-col gap-1 text-sm">
-        Title
+        <T en="Title" bn="শিরোনাম" />
         <input name="title" required maxLength={200} className="rounded border px-3 py-2" />
       </label>
 
       {kind === "PDF" ? (
         <label className="flex flex-col gap-1 text-sm">
-          PDF file (max 50 MB)
+          <T en="PDF file (max 50 MB)" bn="পিডিএফ ফাইল (সর্বোচ্চ ৫০ এমবি)" />
           <input name="file" type="file" accept="application/pdf" required className="text-sm" />
         </label>
       ) : (
         <label className="flex flex-col gap-1 text-sm">
-          Link
+          <T en="Link" bn="লিংক" />
           <input name="url" type="url" required placeholder="https://" className="rounded border px-3 py-2" />
         </label>
       )}
 
       <label className="flex flex-col gap-1 text-sm">
-        Topic (optional)
+        <T en="Topic (optional)" bn="টপিক (ঐচ্ছিক)" />
         <select name="topicId" defaultValue="" className="rounded border px-3 py-2">
-          <option value="">No topic</option>
+          {/* <option> holds plain text only, so it shows both languages. */}
+          <option value="">No topic / কোনো টপিক নয়</option>
           {topics.map((t) => (
             <option key={t.id} value={t.id}>{t.label}</option>
           ))}
@@ -88,7 +90,13 @@ export function AddResourceForm({ topics }: { topics: TopicOption[] }) {
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <button disabled={pending} className="self-start rounded bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50">
-        {uploading ? "Uploading…" : pending ? "Saving…" : "Add to library"}
+        {uploading ? (
+          <T en="Uploading…" bn="আপলোড হচ্ছে…" />
+        ) : pending ? (
+          <T en="Saving…" bn="সেভ হচ্ছে…" />
+        ) : (
+          <T en="Add to library" bn="লাইব্রেরিতে যোগ করুন" />
+        )}
       </button>
     </form>
   );

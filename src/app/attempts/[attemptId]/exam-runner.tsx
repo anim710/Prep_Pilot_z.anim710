@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { T } from "@/app/_components/t";
 import { saveAnswerAction, submitAttemptAction } from "../../exams/actions";
 
 type Question = { questionId: string; stem: string; options: { id: string; text: string }[]; selectedOptionId: string | null };
@@ -71,7 +72,9 @@ export function ExamRunner({ attemptId, examTitle, deadlineIso, questions }: Pro
       <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background py-3">
         <div>
           <h1 className="text-lg font-semibold">{examTitle}</h1>
-          <p className="text-sm text-zinc-500">{answeredCount} of {questions.length} answered</p>
+          <p className="text-sm text-zinc-500">
+            <T en={`${answeredCount} of ${questions.length} answered`} bn={`${questions.length}টির মধ্যে ${answeredCount}টির উত্তর দেওয়া হয়েছে`} />
+          </p>
         </div>
         <p aria-live="polite" className={`font-mono text-xl tabular-nums ${lowTime ? "text-red-600 dark:text-red-400" : ""}`}>
           {remainingMs === null ? "--:--" : formatRemaining(remainingMs)}
@@ -108,12 +111,18 @@ export function ExamRunner({ attemptId, examTitle, deadlineIso, questions }: Pro
 
       <button
         onClick={() => {
-          if (window.confirm(`Submit now? ${questions.length - answeredCount} question(s) unanswered.`)) submit();
+          const unanswered = questions.length - answeredCount;
+          // A native dialog takes plain text, so pick the language the page is showing.
+          const message =
+            document.documentElement.dataset.lang === "bn"
+              ? `এখনই জমা দেবেন? ${unanswered}টি প্রশ্নের উত্তর দেওয়া হয়নি।`
+              : `Submit now? ${unanswered} question(s) unanswered.`;
+          if (window.confirm(message)) submit();
         }}
         disabled={submitting}
         className="self-start rounded bg-zinc-900 px-5 py-2.5 text-white dark:bg-zinc-100 dark:text-zinc-900 disabled:opacity-50"
       >
-        {submitting ? "Submitting…" : "Submit exam"}
+        {submitting ? <T en="Submitting…" bn="জমা হচ্ছে…" /> : <T en="Submit exam" bn="পরীক্ষা জমা দিন" />}
       </button>
     </div>
   );
