@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { z } from "zod";
+import { getCurrentUser } from "@/lib/auth";
+import { ExamError, getResult } from "@/server/exams/service";
+
+export default function ResultPage({ params }: PageProps<"/attempts/[attemptId]/result">) {
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
+      <Suspense fallback={<p className="text-sm text-zinc-500">Loading result…</p>}>
+        <Result params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Result({ params }: { params: Promise<{ attemptId: string }> }) {
+  const { attemptId } = await params;
+  if (!z.uuid().safeParse(attemptId).success) notFound();
+
+  const user = await getCurrentUser();
+  let result;
+  try {
+    result = await getResult(user.id, attemptId);
+  } catch (error) {
+    if (error instanceof ExamError && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+
+  return (
+    <>
+      <header className="flex flex-col gap-2">
+        <Link href="/dashboard" className="text-sm text-blue-700 underline">← Dashboard</Link>
+        <h1 className="text-2xl font-semibold">{result.examTitle}: result</h1>
+        <p className="text-4xl font-semibold tabular-nums">
+          {result.score} <span className="text-lg text-zinc-500">/ {result.maxScore}</span>
+        </p>
+      </header>
+
+      <section>
+        <h2 className="mb-3 font-medium">By subject</h2>
+        <table className="w-full text-left text-sm">
+          <thead className="text-zinc-500">
+            <tr><th className="py-1">Subject</th><th>Correct</th><th>Wrong</th><th>Skipped</th></tr>
+          </thead>
+          <tbody>
+            {result.bySubject.map((s) => (
+              <tr key={s.subject} className="border-t">
+                <td className="py-1.5">{s.subject}</td>
+                <td>{s.correct}/{s.total}</td>
+                <td>{s.wrong}</td>
+                <td>{s.skipped}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="font-medium">Review</h2>
+        {result.questions.map((q, index) => (
+          <article key={index} className="rounded-lg border p-4 text-sm">
+            <p className="mb-1 text-xs text-zinc-500">{q.subject}</p>
+            <p className="mb-3 font-medium">{index + 1}. {q.stem}</p>
+            <ul className="mb-3 flex flex-col gap-1">
+              {q.options.map((o) => {
+                const chosen = o.id === q.selectedOptionId;
+                const style = o.isCorrect ? "font-medium text-green-700" : chosen ? "text-red-600 line-through" : "";
+                return (
+                  <li key={o.id} className={style}>
+                    {o.isCorrect ? "✓ " : chosen ? "✗ " : "• "}{o.text}{chosen ? " (your answer)" : ""}
+                  </li>
+                );
+              })}
+            </ul>
+            {q.selectedOptionId === null && <p className="mb-2 text-zinc-500">Not answered.</p>}
+            {q.explanation && <p className="rounded bg-zinc-50 p-2 text-zinc-700">{q.explanation}</p>}
+          </article>
+        ))}
+      </section>
+    </>
+  );
+}
