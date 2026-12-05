@@ -45,7 +45,7 @@ async function Dashboard() {
             {track.description && <p className="text-sm text-zinc-600 dark:text-zinc-400">{track.description}</p>}
             <p className="text-xs text-zinc-500">{track.subjects.map((s) => s.name).join(" · ")}</p>
             <Link href={`/learn/${track.slug}`} className="self-start rounded bg-blue-700 px-3 py-1.5 text-sm font-medium text-white">
-              Learning path →
+              <T en="Learning path →" bn="শেখার পথ →" />
             </Link>
             <ul className="flex flex-col gap-2">
               {track.exams.map((exam) => (

@@ -5,7 +5,7 @@ import { summarizeMastery, type TopicTally } from "./mastery";
 // One aggregate query over the user's submitted attempts; isCorrect is NULL for skipped questions.
 export async function getProgress(userId: string) {
   const tallies = await prisma.$queryRaw<TopicTally[]>`
-    SELECT tr.name AS track, s.name AS subject, t.name AS topic,
+    SELECT t.id::text AS "topicId", tr.name AS track, s.name AS subject, t.name AS topic,
            count(*) FILTER (WHERE aq."isCorrect" IS TRUE)::int  AS correct,
            count(*) FILTER (WHERE aq."isCorrect" IS FALSE)::int AS wrong,
            count(*) FILTER (WHERE aq."isCorrect" IS NULL)::int  AS skipped

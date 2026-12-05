@@ -18,6 +18,9 @@ function fakeProvider(options: { failEmbed?: boolean } = {}) {
     async generateText() {
       return "unused";
     },
+    async searchWeb() {
+      throw new Error("not used");
+    },
     async embed(request) {
       embedCalls.push(request);
       if (options.failEmbed) throw new AiError("UNAVAILABLE", "The AI service is unavailable right now.");

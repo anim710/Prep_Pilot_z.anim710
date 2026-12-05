@@ -1,8 +1,18 @@
 import "server-only";
 import { ApiError, GoogleGenAI } from "@google/genai";
-import { AiError, type AiProvider, type EmbedRequest, type GenerateRequest } from "./provider";
+import { resolveGroundingLinks } from "./grounding";
+import {
+  AiError,
+  type AiProvider,
+  type EmbedRequest,
+  type GenerateRequest,
+  type WebSearchRequest,
+  type WebSearchResult,
+} from "./provider";
 
 const REQUEST_TIMEOUT_MS = 30_000;
+// A grounded answer runs Google searches before writing, so it needs longer than a plain one.
+const SEARCH_TIMEOUT_MS = 60_000;
 // The Gemini API embeds at most 100 texts per request; on the free tier each text counts toward a
 // 100-per-minute quota, so a large PDF needs to wait between batches.
 const EMBED_BATCH_SIZE = 100;
@@ -93,5 +103,33 @@ export class GeminiProvider implements AiProvider {
     }
     if (!text?.trim()) throw new AiError("UNAVAILABLE", "The AI returned an empty answer. Please try again.");
     return text.trim();
+  }
+
+  async searchWeb({ system, query }: WebSearchRequest): Promise<WebSearchResult> {
+    let response;
+    try {
+      response = await this.client.models.generateContent({
+        model: this.model,
+        contents: [{ role: "user", parts: [{ text: query }] }],
+        config: {
+          systemInstruction: system,
+          tools: [{ googleSearch: {} }],
+          maxOutputTokens: 1024,
+          temperature: 0.2,
+          httpOptions: { timeout: SEARCH_TIMEOUT_MS },
+        },
+      });
+    } catch (error) {
+      console.error(JSON.stringify({ event: "ai.gemini.search_error", model: this.model, error: String(error) }));
+      throw new AiError("UNAVAILABLE", "Web search is unavailable right now. Please try again later.");
+    }
+    const grounding = response.candidates?.[0]?.groundingMetadata;
+    const links = await resolveGroundingLinks(grounding?.groundingChunks ?? []);
+    const summary = response.text?.trim();
+    if (!summary || links.length === 0) {
+      console.error(JSON.stringify({ event: "ai.gemini.search_empty", model: this.model, hasSummary: Boolean(summary) }));
+      throw new AiError("UNAVAILABLE", "No web resources were found for this topic right now. Please try again later.");
+    }
+    return { summary, links, suggestionsHtml: grounding?.searchEntryPoint?.renderedContent ?? null };
   }
 }

@@ -16,6 +16,9 @@ const provider: AiProvider = {
   async embed() {
     throw new Error("not used");
   },
+  async searchWeb() {
+    throw new Error("not used");
+  },
 };
 
 afterEach(async () => {

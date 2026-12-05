@@ -82,9 +82,48 @@ model Topic {
   subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   questions Question[]
   resources Resource[]
+  lesson    TopicLesson?
+  webSearch TopicWebSearch?
+  progress  TopicProgress[]
 
   @@unique([subjectId, slug])
   @@map("topics")
+}
+
+// One AI-written lesson per topic, shared by every learner: generated on first view, then served
+// from here so each topic costs one AI call in total.
+model TopicLesson {
+  topicId   String   @id @db.Uuid
+  content   String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@map("topic_lessons")
+}
+
+// Latest web search for a topic, shared by every learner and refreshed when stale, because grounded
+// searches have a small daily quota. links is [{ title, url }].
+model TopicWebSearch {
+  topicId         String   @id @db.Uuid
+  summary         String
+  links           Json
+  // Google's "Search suggestions" widget, which its terms require showing next to grounded results.
+  suggestionsHtml String?
+  fetchedAt       DateTime @default(now()) @db.Timestamptz
+  topic           Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@map("topic_web_searches")
+}
+
+// A learner marked a topic as done. userId is the Supabase auth.users id.
+model TopicProgress {
+  userId      String   @db.Uuid
+  topicId     String   @db.Uuid
+  completedAt DateTime @default(now()) @db.Timestamptz
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@map("topic_progress")
 }
 
 // A user's study material: an uploaded PDF (Supabase Storage) or an external link.

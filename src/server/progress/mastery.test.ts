@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { summarizeMastery, WEAK_TOPIC } from "./mastery";
 
 const tally = (topic: string, correct: number, wrong: number, skipped = 0) => ({
+  topicId: topic,
   track: "T",
   subject: "S",
   topic,
@@ -32,6 +33,13 @@ describe("summarizeMastery", () => {
     expect(weakest.map((t) => t.topic)).toEqual(["bad", "shaky"]);
   });
 
+  it("keeps every weak topic in `weak` while `weakest` shows only the top few", () => {
+    const many = Array.from({ length: WEAK_TOPIC.show + 2 }, (_, i) => tally(`w${i}`, 0, 3));
+    const { weak, weakest } = summarizeMastery(many);
+    expect(weak).toHaveLength(WEAK_TOPIC.show + 2);
+    expect(weakest).toHaveLength(WEAK_TOPIC.show);
+  });
+
   it("totals every topic into an overall summary", () => {
     const { overall } = summarizeMastery([tally("a", 2, 1, 1), tally("b", 1, 0, 0)]);
     expect(overall).toEqual({ seen: 5, answered: 4, correct: 3, accuracy: 75 });
@@ -40,6 +48,7 @@ describe("summarizeMastery", () => {
   it("handles no history", () => {
     expect(summarizeMastery([])).toEqual({
       topics: [],
+      weak: [],
       weakest: [],
       overall: { seen: 0, answered: 0, correct: 0, accuracy: null },
     });

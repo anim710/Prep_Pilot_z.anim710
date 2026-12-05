@@ -12,6 +12,9 @@ function fakeProvider(reply = "ok") {
     async embed() {
       throw new Error("not used");
     },
+    async searchWeb() {
+      throw new Error("not used");
+    },
   };
   return { provider, calls };
 }
